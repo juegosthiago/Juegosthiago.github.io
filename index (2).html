@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AnimeWorld - Survivor</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background: #090c16;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+    }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    .hud {
+      position: fixed; top: 12px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none; z-index: 10; gap: 8px; flex-wrap: wrap;
+    }
+    .pill {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255,255,255,0.16);
+      padding: 6px 12px; border-radius: 999px;
+      font-weight: 700; font-size: 13px;
+    }
+    .xp-bar {
+      position: fixed; top: 0; left: 0; right: 0; height: 7px;
+      background: rgba(255,255,255,0.1); z-index: 11;
+    }
+    .xp-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #facc15); transition: width .15s; }
+    .overlay {
+      position: fixed; inset: 0; background: rgba(7, 10, 20, 0.92);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 16px; z-index: 20; gap: 14px; overflow-y: auto;
+    }
+    .hidden { display: none !important; }
+    h1 { font-size: 28px; color: #facc15; text-align: center; }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px; max-width: 760px; width: 100%;
+    }
+    .card {
+      background: #131b2e; border: 2px solid #263452; border-radius: 14px;
+      padding: 10px; text-align: center; cursor: pointer; transition: .15s;
+    }
+    .card:hover, .card.selected { border-color: #facc15; transform: translateY(-2px); }
+    .card canvas { width: 90px; height: 100px; margin: 0 auto 6px; display: block; }
+    .btn {
+      background: linear-gradient(135deg, #f97316, #facc15);
+      color: #090c16; border: none; border-radius: 12px;
+      padding: 11px 20px; font-weight: 800; font-size: 15px; cursor: pointer;
+    }
+    .btn.sec { background: #1e293b; color: #f8fafc; border: 1px solid #334155; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .joy {
+      position: fixed; bottom: 24px; left: 24px; width: 110px; height: 110px;
+      border-radius: 50%; background: rgba(255,255,255,0.08);
+      border: 2px solid rgba(255,255,255,0.2); z-index: 12; touch-action: none;
+    }
+    .knob {
+      position: relative; width: 44px; height: 44px; border-radius: 50%;
+      background: rgba(250, 204, 21, 0.75); left: 33px; top: 33px;
+    }
+  </style>
+</head>
+<body>
+  <div class="xp-bar"><div class="xp-fill" id="xpFill"></div></div>
+  <div class="hud">
+    <div class="pill" id="hudStats">Nv.1 | 00:00 | 🪙 0</div>
+    <div class="pill" id="hudHp">HP: 100/100 | Kills: 0</div>
+  </div>
+  <canvas id="game"></canvas>
+  <div class="joy hidden" id="joy"><div class="knob" id="knob"></div></div>
+
+  <!-- MENÚ PRINCIPAL -->
+  <div class="overlay" id="menu">
+    <h1>⚡ ANIMEWORLD SURVIVOR</h1>
+    <div class="pill" id="menuCoins">Monedas: 🪙 0</div>
+    <div class="grid" id="charGrid"></div>
+    <div class="row">
+      <button class="btn" id="startBtn">JUGAR</button>
+      <button class="btn sec" id="openShopBtn">TIENDA</button>
+    </div>
+    <div style="font-size:12px;color:#94a3b8;">WASD / Flechas o Joystick táctil · Ataque automático · Jefes dan monedas</div>
+  </div>
+
+  <!-- TIENDA -->
+  <div class="overlay hidden" id="shop">
+    <h1>🛒 TIENDA DE GUERREROS</h1>
+    <div class="pill" id="shopCoins">Monedas: 🪙 0</div>
+    <div class="grid" id="shopGrid"></div>
+    <button class="btn sec" id="closeShopBtn">VOLVER</button>
+  </div>
+
+  <!-- SUBIR DE NIVEL -->
+  <div class="overlay hidden" id="lvlUp">
+    <h1>⚡ ELEGÍ UNA MEJORA</h1>
+    <div class="grid" id="upgGrid"></div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div class="overlay hidden" id="gameOver">
+    <h1 id="endTitle">DERROTA</h1>
+    <div class="pill" id="endSummary"></div>
+    <button class="btn" id="retryBtn">VOLVER AL MENÚ</button>
+  </div>
+
+<script>
+const CHARS = [
+  { id: 'goku', name: 'Goku', cost: 0, hp: 110, spd: 210, atk: 24, color: '#f97316', hair: '#111827', aura: '#facc15', skill: 'Kamehameha' },
+  { id: 'vegeta', name: 'Vegeta', cost: 0, hp: 105, spd: 225, atk: 26, color: '#1d4ed8', hair: '#111827', aura: '#a855f7', skill: 'Cañón Galick' },
+  { id: 'piccolo', name: 'Piccolo', cost: 0, hp: 130, spd: 195, atk: 22, color: '#a855f7', hair: '#22c55e', aura: '#4ade80', skill: 'Makankosappo' },
+  { id: 'gohan', name: 'Gohan', cost: 0, hp: 115, spd: 215, atk: 25, color: '#7e22ce', hair: '#111827', aura: '#38bdf8', skill: 'Masenko' },
+  { id: 'krillin', name: 'Krillin', cost: 60, hp: 95, spd: 240, atk: 21, color: '#ea580c', hair: '#facc15', aura: '#fde047', skill: 'Kienzan' },
+  { id: 'trunks', name: 'Trunks', cost: 90, hp: 110, spd: 230, atk: 27, color: '#3b82f6', hair: '#818cf8', aura: '#60a5fa', skill: 'Corte Ardiente' },
+  { id: 'broly', name: 'Broly', cost: 140, hp: 165, spd: 205, atk: 34, color: '#15803d', hair: '#4ade80', aura: '#22c55e', skill: 'Blaster Gigante' },
+  { id: 'beerus', name: 'Beerus', cost: 200, hp: 150, spd: 255, atk: 38, color: '#6d28d9', hair: '#9333ea', aura: '#c084fc', skill: 'Esfera de Destrucción' },
+  { id: 'whis', name: 'Whis', cost: 260, hp: 140, spd: 270, atk: 36, color: '#e2e8f0', hair: '#f8fafc', aura: '#38bdf8', skill: 'Cetro Temporal' }
+];
+
+let save = JSON.parse(localStorage.getItem('animeworld_save') || 'null') || {
+  coins: 50,
+  unlocked: ['goku', 'vegeta', 'piccolo', 'gohan'],
+  selected: 'goku'
+};
+function persist() { localStorage.setItem('animeworld_save', JSON.stringify(save)); }
+
+function drawFighter(ctx, char, cx, cy, scale = 1, t = 0) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+  const bob = Math.sin(t * 6) * 2.5;
+
+  // Aura
+  ctx.strokeStyle = char.aura;
+  ctx.lineWidth = 2.5;
+  ctx.globalAlpha = 0.45;
+  ctx.beginPath();
+  ctx.ellipse(0, bob, 24, 34, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  // Piernas y botas
+  ctx.fillStyle = char.id === 'vegeta' ? '#f8fafc' : '#1e293b';
+  ctx.fillRect(-10, 12 + bob, 8, 16);
+  ctx.fillRect(2, 12 + bob, 8, 16);
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(-11, 24 + bob, 9, 5);
+  ctx.fillRect(2, 24 + bob, 9, 5);
+
+  // Torso / Gi o armadura
+  ctx.fillStyle = char.color;
+  ctx.beginPath();
+  ctx.roundRect(-13, -10 + bob, 26, 24, 5);
+  ctx.fill();
+  ctx.strokeStyle = '#090d16';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Brazos
+  ctx.fillStyle = char.id === 'piccolo' ? '#f472b6' : (char.id === 'beerus' ? '#9333ea' : '#fcd34d');
+  ctx.fillRect(-18, -8 + bob, 5, 16);
+  ctx.fillRect(13, -8 + bob, 5, 16);
+
+  // Cabeza
+  ctx.fillStyle = char.id === 'piccolo' ? '#f472b6' : (char.id === 'beerus' ? '#9333ea' : '#fde68a');
+  ctx.beginPath();
+  ctx.arc(0, -19 + bob, 10, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cabello / orejas
+  if (char.id === 'beerus') {
+    ctx.fillStyle = '#9333ea';
+    ctx.beginPath();
+    ctx.moveTo(-9, -22 + bob); ctx.lineTo(-20, -34 + bob); ctx.lineTo(-5, -27 + bob);
+    ctx.moveTo(9, -22 + bob); ctx.lineTo(20, -34 + bob); ctx.lineTo(5, -27 + bob);
+    ctx.fill();
+  } else if (char.id !== 'krillin') {
+    ctx.fillStyle = char.hair;
+    ctx.beginPath();
+    ctx.moveTo(-12, -20 + bob);
+    ctx.lineTo(-15, -33 + bob);
+    ctx.lineTo(-4, -28 + bob);
+    ctx.lineTo(0, -37 + bob);
+    ctx.lineTo(5, -28 + bob);
+    ctx.lineTo(15, -33 + bob);
+    ctx.lineTo(12, -20 + bob);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+function resize() { canvas.width = innerWidth; canvas.height = innerHeight; }
+addEventListener('resize', resize);
+resize();
+
+const keys = {};
+addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+// Joystick táctil
+const joy = document.getElementById('joy');
+const knob = document.getElementById('knob');
+let joyVec = { x: 0, y: 0 }, joyActive = false;
+if ('ontouchstart' in window) joy.classList.remove('hidden');
+
+joy.addEventListener('touchstart', e => { joyActive = true; updateJoy(e.touches[0]); }, { passive: false });
+joy.addEventListener('touchmove', e => { if (joyActive) { e.preventDefault(); updateJoy(e.touches[0]); } }, { passive: false });
+joy.addEventListener('touchend', () => { joyActive = false; joyVec = { x: 0, y: 0 }; knob.style.transform = 'translate(0,0)'; });
+function updateJoy(touch) {
+  const r = joy.getBoundingClientRect();
+  const dx = touch.clientX - (r.left + r.width / 2);
+  const dy = touch.clientY - (r.top + r.height / 2);
+  const max = 36;
+  const dist = Math.hypot(dx, dy) || 1;
+  const cl = Math.min(dist, max);
+  const nx = (dx / dist) * cl;
+  const ny = (dy / dist) * cl;
+  knob.style.transform = `translate(${nx}px, ${ny}px)`;
+  joyVec = { x: nx / max, y: ny / max };
+}
+
+let state = 'menu';
+let time = 0, spawnTimer = 0, bossTimer = 35, atkTimer = 0, bossCount = 0;
+let player, enemies, bullets, gems, popups;
+
+function initGame() {
+  const c = CHARS.find(x => x.id === save.selected) || CHARS[0];
+  player = {
+    x: 0, y: 0, hp: c.hp, maxHp: c.hp, spd: c.spd, atk: c.atk,
+    xp: 0, xpNext: 30, level: 1, kills: 0, cd: 0.45, inv: 0, char: c
+  };
+  enemies = []; bullets = []; gems = []; popups = [];
+  time = 0; spawnTimer = 0; bossTimer = 30; atkTimer = 0; bossCount = 0;
+  state = 'playing';
+  document.getElementById('menu').classList.add('hidden');
+  document.getElementById('gameOver').classList.add('hidden');
+}
+
+function spawnEnemy(isBoss = false) {
+  const angle = Math.random() * Math.PI * 2;
+  const dist = Math.max(canvas.width, canvas.height) * 0.6;
+  const type = isBoss ? 'boss' : (time > 25 && Math.random() < 0.45 ? 'celljr' : 'saibaiman');
+  enemies.push({
+    x: player.x + Math.cos(angle) * dist,
+    y: player.y + Math.sin(angle) * dist,
+    type,
+    r: isBoss ? 28 : (type === 'celljr' ? 13 : 11),
+    hp: isBoss ? 240 + bossCount * 140 : (type === 'celljr' ? 38 + time * 0.7 : 20 + time * 0.4),
+    spd: isBoss ? 95 : (type === 'celljr' ? 128 : 105),
+    dmg: isBoss ? 22 : (type === 'celljr' ? 11 : 8)
+  });
+}
+
+function addPopup(x, y, text, color = '#facc15') {
+  popups.push({ x, y, text, color, life: 1 });
+}
+
+function openLevelUp() {
+  state = 'levelup';
+  const box = document.getElementById('upgGrid');
+  box.innerHTML = '';
+  const opts = [
+    { name: '+25% Daño Ki', fn: () => player.atk = Math.round(player.atk * 1.25) },
+    { name: '+20% Velocidad', fn: () => player.spd = Math.round(player.spd * 1.2) },
+    { name: 'Ataque más rápido', fn: () => player.cd = Math.max(0.16, player.cd * 0.82) },
+    { name: '+35 HP y Curar', fn: () => { player.maxHp += 35; player.hp = player.maxHp; } }
+  ];
+  opts.forEach(o => {
+    const d = document.createElement('div');
+    d.className = 'card';
+    d.innerHTML = `<strong>${o.name}</strong>`;
+    d.onclick = () => {
+      o.fn();
+      document.getElementById('lvlUp').classList.add('hidden');
+      state = 'playing';
+    };
+    box.appendChild(d);
+  });
+  document.getElementById('lvlUp').classList.remove('hidden');
+}
+
+function update(dt) {
+  if (state !== 'playing') return;
+  time += dt;
+  if (player.inv > 0) player.inv -= dt;
+
+  let mx = joyVec.x, my = joyVec.y;
+  if (keys['w'] || keys['arrowup']) my -= 1;
+  if (keys['s'] || keys['arrowdown']) my += 1;
+  if (keys['a'] || keys['arrowleft']) mx -= 1;
+  if (keys['d'] || keys['arrowright']) mx += 1;
+  const mag = Math.hypot(mx, my);
+  if (mag > 1) { mx /= mag; my /= mag; }
+  player.x += mx * player.spd * dt;
+  player.y += my * player.spd * dt;
+
+  spawnTimer -= dt;
+  if (spawnTimer <= 0) {
+    spawnEnemy(false);
+    spawnTimer = Math.max(0.28, 1.15 - time * 0.008);
+  }
+
+  bossTimer -= dt;
+  if (bossTimer <= 0) {
+    bossCount++;
+    spawnEnemy(true);
+    addPopup(player.x, player.y - 45, '¡JEFE APARECIÓ!', '#ef4444');
+    bossTimer = 35;
+  }
+
+  atkTimer -= dt;
+  if (atkTimer <= 0 && enemies.length > 0) {
+    let near = enemies[0], best = Infinity;
+    for (const e of enemies) {
+      const d = Math.hypot(e.x - player.x, e.y - player.y);
+      if (d < best) { best = d; near = e; }
+    }
+    const ang = Math.atan2(near.y - player.y, near.x - player.x);
+    bullets.push({ x: player.x, y: player.y, vx: Math.cos(ang) * 440, vy: Math.sin(ang) * 440, dmg: player.atk, life: 1.5, color: player.char.aura });
+    atkTimer = player.cd;
+  }
+
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i];
+    b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+    if (b.life <= 0) { bullets.splice(i, 1); continue; }
+    for (let j = enemies.length - 1; j >= 0; j--) {
+      const e = enemies[j];
+      if (Math.hypot(e.x - b.x, e.y - b.y) < e.r + 7) {
+        e.hp -= b.dmg;
+        bullets.splice(i, 1);
+        if (e.hp <= 0) {
+          player.kills++;
+          gems.push({ x: e.x, y: e.y, val: e.type === 'boss' ? 40 : 10 });
+          if (e.type === 'boss') {
+            const reward = 50 + bossCount * 20;
+            save.coins += reward;
+            persist();
+            addPopup(e.x, e.y - 20, `+${reward} 🪙`, '#facc15');
+          }
+          enemies.splice(j, 1);
+        }
+        break;
+      }
+    }
+  }
+
+  for (const e of enemies) {
+    const ang = Math.atan2(player.y - e.y, player.x - e.x);
+    e.x += Math.cos(ang) * e.spd * dt;
+    e.y += Math.sin(ang) * e.spd * dt;
+    if (Math.hypot(player.x - e.x, player.y - e.y) < e.r + 14 && player.inv <= 0) {
+      player.hp -= e.dmg;
+      player.inv = 0.55;
+      if (player.hp <= 0) {
+        state = 'gameover';
+        document.getElementById('endSummary').textContent = `Tiempo: ${Math.floor(time)}s | Derrotados: ${player.kills} | Monedas: 🪙 ${save.coins}`;
+        document.getElementById('gameOver').classList.remove('hidden');
+      }
+    }
+  }
+
+  for (let i = gems.length - 1; i >= 0; i--) {
+    const g = gems[i];
+    const d = Math.hypot(player.x - g.x, player.y - g.y);
+    if (d < 110) { g.x += ((player.x - g.x) / (d || 1)) * 280 * dt; g.y += ((player.y - g.y) / (d || 1)) * 280 * dt; }
+    if (d < 20) {
+      player.xp += g.val;
+      gems.splice(i, 1);
+      if (player.xp >= player.xpNext) {
+        player.xp -= player.xpNext;
+        player.level++;
+        player.xpNext = Math.round(player.xpNext * 1.35);
+        openLevelUp();
+      }
+    }
+  }
+
+  for (let i = popups.length - 1; i >= 0; i--) {
+    popups[i].y -= 28 * dt;
+    popups[i].life -= dt;
+    if (popups[i].life <= 0) popups.splice(i, 1);
+  }
+
+  const m = String(Math.floor(time / 60)).padStart(2, '0');
+  const s = String(Math.floor(time % 60)).padStart(2, '0');
+  document.getElementById('hudStats').textContent = `Nv.${player.level} | ${m}:${s} | 🪙 ${save.coins}`;
+  document.getElementById('hudHp').textContent = `HP: ${Math.max(0, Math.ceil(player.hp))}/${player.maxHp} | Kills: ${player.kills}`;
+  document.getElementById('xpFill').style.width = `${Math.min(100, (player.xp / player.xpNext) * 100)}%`;
+}
+
+function render() {
+  ctx.fillStyle = '#0b1020';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (state === 'menu') return;
+
+  ctx.save();
+  ctx.translate(canvas.width / 2 - player.x, canvas.height / 2 - player.y);
+
+  // Grilla del suelo
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  const step = 80;
+  const sx = Math.floor((player.x - canvas.width / 2) / step) * step;
+  const sy = Math.floor((player.y - canvas.height / 2) / step) * step;
+  for (let x = sx; x < player.x + canvas.width / 2 + step; x += step) {
+    ctx.beginPath(); ctx.moveTo(x, sy); ctx.lineTo(x, player.y + canvas.height / 2 + step); ctx.stroke();
+  }
+  for (let y = sy; y < player.y + canvas.height / 2 + step; y += step) {
+    ctx.beginPath(); ctx.moveTo(sx, y); ctx.lineTo(player.x + canvas.width / 2 + step, y); ctx.stroke();
+  }
+
+  // Gemas
+  for (const g of gems) {
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath(); ctx.arc(g.x, g.y, 6, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Enemigos (Saibaiman, Cell Jr. y Jefe)
+  for (const e of enemies) {
+    ctx.fillStyle = e.type === 'boss' ? '#dc2626' : (e.type === 'celljr' ? '#2563eb' : '#4ade80');
+    ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#090d16'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(e.x - 5, e.y - 3, 3, 3);
+    ctx.fillRect(e.x + 2, e.y - 3, 3, 3);
+  }
+
+  // Proyectiles
+  for (const b of bullets) {
+    ctx.fillStyle = b.color;
+    ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Jugador
+  drawFighter(ctx, player.char, player.x, player.y, 1.15, performance.now() / 1000);
+
+  // Carteles flotantes
+  ctx.font = 'bold 15px system-ui';
+  ctx.textAlign = 'center';
+  for (const p of popups) {
+    ctx.fillStyle = p.color;
+    ctx.fillText(p.text, p.x, p.y);
+  }
+
+  ctx.restore();
+}
+
+function loop(now) {
+  const dt = Math.min(0.05, (now - (loop.last || now)) / 1000);
+  loop.last = now;
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+function renderMenus() {
+  document.getElementById('menuCoins').textContent = `Monedas: 🪙 ${save.coins}`;
+  document.getElementById('shopCoins').textContent = `Monedas: 🪙 ${save.coins}`;
+
+  const grid = document.getElementById('charGrid');
+  grid.innerHTML = '';
+  CHARS.filter(c => save.unlocked.includes(c.id)).forEach(c => {
+    const card = document.createElement('div');
+    card.className = 'card' + (save.selected === c.id ? ' selected' : '');
+    const mini = document.createElement('canvas');
+    mini.width = 90; mini.height = 100;
+    drawFighter(mini.getContext('2d'), c, 45, 58, 1.1, 0);
+    card.appendChild(mini);
+    card.innerHTML += `<div style="font-weight:800">${c.name}</div><div style="font-size:11px;color:#94a3b8">${c.skill}</div>`;
+    card.onclick = () => { save.selected = c.id; persist(); renderMenus(); };
+    grid.appendChild(card);
+  });
+
+  const shop = document.getElementById('shopGrid');
+  shop.innerHTML = '';
+  CHARS.filter(c => !save.unlocked.includes(c.id)).forEach(c => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    const mini = document.createElement('canvas');
+    mini.width = 90; mini.height = 100;
+    drawFighter(mini.getContext('2d'), c, 45, 58, 1.1, 0);
+    card.appendChild(mini);
+    const canBuy = save.coins >= c.cost;
+    card.innerHTML += `<div style="font-weight:800">${c.name}</div><div style="font-size:12px;color:${canBuy ? '#facc15' : '#f87171'}">🪙 ${c.cost}</div>`;
+    card.onclick = () => {
+      if (canBuy) {
+        save.coins -= c.cost;
+        save.unlocked.push(c.id);
+        save.selected = c.id;
+        persist();
+        renderMenus();
+      }
+    };
+    shop.appendChild(card);
+  });
+}
+
+document.getElementById('startBtn').onclick = initGame;
+document.getElementById('retryBtn').onclick = () => {
+  document.getElementById('gameOver').classList.add('hidden');
+  document.getElementById('menu').classList.remove('hidden');
+  state = 'menu';
+  renderMenus();
+};
+document.getElementById('openShopBtn').onclick = () => { renderMenus(); document.getElementById('shop').classList.remove('hidden'); };
+document.getElementById('closeShopBtn').onclick = () => document.getElementById('shop').classList.add('hidden');
+
+renderMenus();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
