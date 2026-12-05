@@ -1,0 +1,3239 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Saiyan Survivor - Dragon Ball Roguelike</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rajdhani:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background-color: #070b12;
+            color: #ffffff;
+            overflow: hidden;
+            user-select: none;
+            touch-action: none;
+        }
+        .arcade-font {
+            font-family: 'Press Start 2P', cursive;
+        }
+        .character-card {
+            transition: all 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            background: linear-gradient(145deg, #131c2e 0%, #0a0f1a 100%);
+        }
+        .character-card:hover {
+            transform: translateY(-4px) scale(1.015);
+        }
+        .upgrade-card {
+            transition: all 0.2s ease;
+            background: linear-gradient(180deg, #182235 0%, #0b111e 100%);
+        }
+        .upgrade-card:hover {
+            transform: translateY(-5px) scale(1.02);
+            box-shadow: 0 0 24px rgba(250, 204, 21, 0.55);
+            border-color: #facc15;
+        }
+        .power-slot {
+            transition: all 0.16s ease;
+        }
+        .power-slot.drag-over {
+            transform: scale(1.08);
+            border-color: #facc15 !important;
+            box-shadow: 0 0 16px rgba(250, 204, 21, 0.7);
+        }
+        .power-slot.selected-swap {
+            border-color: #38bdf8 !important;
+            box-shadow: 0 0 16px rgba(56, 189, 248, 0.85);
+            transform: translateY(-3px);
+        }
+        .fusion-pick-card {
+            transition: all 0.18s ease;
+        }
+        .fusion-pick-card.picked {
+            border-color: #facc15 !important;
+            box-shadow: 0 0 20px rgba(250, 204, 21, 0.55);
+            transform: translateY(-3px);
+            background: linear-gradient(160deg, rgba(250, 204, 21, 0.18), rgba(15, 23, 42, 0.96));
+        }
+        canvas.game-canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen relative">
+
+    <!-- CANVAS PRINCIPAL DEL JUEGO -->
+    <canvas id="gameCanvas" class="game-canvas"></canvas>
+
+    <!-- HUD SUPERIOR DURANTE LA PARTIDA -->
+    <div id="hud" class="hidden fixed top-0 left-0 w-full pointer-events-none z-20 flex flex-col">
+        <!-- Barra de Experiencia / Ki -->
+        <div class="w-full h-4 bg-slate-950/95 border-b border-slate-700/90 relative overflow-hidden">
+            <div id="xpBar" class="h-full bg-gradient-to-r from-cyan-400 via-sky-400 to-amber-300 transition-all duration-150" style="width: 0%;"></div>
+            <div class="absolute inset-0 flex items-center justify-center text-[10px] font-extrabold tracking-widest text-white drop-shadow">
+                NIVEL <span id="hudLevel" class="ml-1 text-yellow-300">1</span> &bull; <span id="hudForm" class="text-cyan-200 ml-1">ESTADO BASE</span>
+            </div>
+        </div>
+
+        <!-- Fila superior de estado -->
+        <div class="flex flex-wrap justify-between items-start p-2 sm:px-5 gap-2">
+            <!-- Salud y Guerrero -->
+            <div class="flex items-center gap-2.5 bg-slate-900/85 backdrop-blur-md px-3 py-2 rounded-xl border border-slate-700/80 shadow-lg">
+                <div id="hudAvatar" class="w-10 h-10 rounded-lg flex items-center justify-center font-extrabold text-lg border-2 border-orange-500 bg-slate-800">
+                    G
+                </div>
+                <div>
+                    <div class="flex items-center justify-between text-xs font-extrabold mb-1 gap-3">
+                        <span id="hudName" class="text-orange-400 uppercase tracking-wider">GOKU</span>
+                        <span id="hudHpText" class="text-slate-200">130 / 130</span>
+                    </div>
+                    <div class="w-28 sm:w-44 h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-600">
+                        <div id="hpBar" class="h-full bg-gradient-to-r from-red-600 via-amber-500 to-emerald-400 transition-all duration-150" style="width: 100%;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Centro: Tiempo, Oleada y Progreso de Portal (cada 100 bajas) -->
+            <div class="flex flex-col items-center bg-slate-900/85 backdrop-blur-md px-4 py-1.5 rounded-xl border border-slate-700/80 shadow-lg">
+                <div class="flex items-center gap-3">
+                    <span id="hudTimer" class="arcade-font text-xs sm:text-sm text-yellow-400 tracking-wider">00:00</span>
+                    <span class="text-xs font-extrabold text-emerald-400 uppercase tracking-widest">
+                        OLEADA <span id="hudWave">1</span>
+                    </span>
+                </div>
+                <div class="flex items-center gap-2 mt-1">
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-fuchsia-300">
+                        🌀 Portal: <span id="hudPortalProgress" class="text-white">0/100</span>
+                    </span>
+                    <div class="w-24 sm:w-32 h-2 bg-slate-800 rounded-full overflow-hidden border border-fuchsia-500/40">
+                        <div id="portalProgressBar" class="h-full bg-gradient-to-r from-fuchsia-500 via-purple-400 to-cyan-400 transition-all duration-150" style="width: 0%;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Derecha: Zeni, Bajas, Tienda, Mute y Pausa -->
+            <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
+                <div class="bg-slate-900/85 backdrop-blur-md px-2.5 py-1.5 rounded-xl border border-amber-500/40 shadow-lg text-right">
+                    <div class="text-[10px] text-amber-300 uppercase font-bold">Zeni</div>
+                    <div id="hudZeni" class="text-sm sm:text-base font-extrabold text-yellow-300 leading-tight">0</div>
+                </div>
+                <div class="bg-slate-900/85 backdrop-blur-md px-2.5 py-1.5 rounded-xl border border-slate-700/80 shadow-lg text-right">
+                    <div class="text-[10px] text-slate-400 uppercase font-bold">Derrotados</div>
+                    <div id="hudKills" class="text-sm sm:text-base font-extrabold text-rose-400 leading-tight">0</div>
+                </div>
+                <button id="btnHudShop" class="pointer-events-auto bg-amber-500/90 hover:bg-amber-400 text-slate-950 font-extrabold text-xs px-2.5 py-2.5 rounded-xl border border-yellow-300 shadow-lg transition active:scale-95" title="Abrir Tienda de Personajes">
+                    🛒 Tienda
+                </button>
+                <button id="btnMute" class="pointer-events-auto bg-slate-900/85 hover:bg-slate-800 text-slate-200 p-2.5 rounded-xl border border-slate-700 shadow-lg transition active:scale-95" title="Alternar Sonido">
+                    <svg id="iconSoundOn" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                    </svg>
+                    <svg id="iconSoundOff" xmlns="http://www.w3.org/2000/svg" class="hidden h-4 w-4 sm:h-5 sm:w-5 text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                    </svg>
+                </button>
+                <button id="btnPause" class="pointer-events-auto bg-slate-900/85 hover:bg-slate-800 text-white p-2.5 rounded-xl border border-slate-700 shadow-lg transition active:scale-95" title="Pausar (Esc / P)">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M10 9v6m4-6v6" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Barra de Jefe Final cuando hay un Boss activo -->
+        <div id="bossHudBar" class="hidden mx-auto mt-1 w-[92vw] max-w-2xl bg-slate-950/90 backdrop-blur-md border-2 border-rose-500/80 rounded-2xl px-4 py-2 shadow-2xl">
+            <div class="flex items-center justify-between text-xs sm:text-sm font-extrabold mb-1">
+                <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] uppercase tracking-wider">JEFE DE PORTAL</span>
+                    <span id="bossNameText" class="text-rose-300 uppercase tracking-wider">FREEZER</span>
+                    <span id="bossTitleText" class="hidden sm:inline text-xs text-slate-400 font-bold">Emperador del Mal</span>
+                </div>
+                <span id="bossHpText" class="text-rose-200 font-mono text-xs">1000 / 1000</span>
+            </div>
+            <div class="w-full h-3.5 bg-slate-900 rounded-full overflow-hidden border border-rose-900">
+                <div id="bossHpBar" class="h-full bg-gradient-to-r from-rose-700 via-red-500 to-amber-400 transition-all duration-100" style="width: 100%;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SECCIÓN INFERIOR INTERACTIVA: ORGANIZAR Y CAMBIAR PODERES EN TIEMPO REAL -->
+    <div id="bottomPowerDock" class="hidden fixed bottom-2 left-1/2 -translate-x-1/2 z-20 w-[96vw] max-w-5xl bg-slate-950/90 backdrop-blur-md border border-slate-700/90 rounded-2xl p-2 sm:p-2.5 shadow-2xl">
+        <div class="flex flex-wrap items-center justify-between gap-1.5 px-1 mb-1.5">
+            <div class="flex items-center gap-2">
+                <span class="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-amber-300">
+                    ⚡ Arsenal de Poderes
+                </span>
+                <span id="swapHint" class="text-[10px] sm:text-[11px] text-slate-300">
+                    Arrastra o usa <strong class="text-white">◀ ▶</strong> para ordenar &bull; Clic en <strong class="text-cyan-300">PRIOR / ON-OFF</strong> para cambiar cuál usar
+                </span>
+            </div>
+            <button id="btnCancelSwap" class="hidden text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/40">
+                Cancelar intercambio
+            </button>
+        </div>
+
+        <!-- Slots dinámicos de poderes -->
+        <div id="powerSlotsContainer" class="flex items-stretch gap-2 overflow-x-auto pb-1">
+            <!-- Generado por JS -->
+        </div>
+    </div>
+
+    <!-- PANTALLA 1: SELECCIÓN DE PERSONAJE Y ACCESO A TIENDA -->
+    <div id="selectScreen" class="fixed inset-0 z-30 flex flex-col items-center justify-start sm:justify-center bg-gradient-to-b from-slate-950/95 via-slate-900/95 to-slate-950/95 p-4 overflow-y-auto">
+        <div class="w-full max-w-5xl flex flex-col sm:flex-row items-center justify-between gap-3 mb-4 pt-1">
+            <div class="text-center sm:text-left">
+                <span class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-extrabold tracking-widest uppercase mb-1.5">
+                    Isla de Kame House &bull; Portales cada 100 Bajas &bull; Fusión de Poderes
+                </span>
+                <h1 class="arcade-font text-lg sm:text-2xl md:text-3xl text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-yellow-300 to-cyan-400 drop-shadow-lg leading-tight">
+                    SAIYAN SURVIVOR
+                </h1>
+            </div>
+
+            <div class="flex items-center gap-2.5">
+                <div class="bg-slate-900/90 border border-amber-400/50 rounded-xl px-3.5 py-2 flex items-center gap-2 shadow-lg">
+                    <span class="text-lg">🪙</span>
+                    <div>
+                        <div class="text-[10px] uppercase font-bold text-amber-300 leading-none">Zeni Disponible</div>
+                        <div id="menuZeniDisplay" class="text-base font-extrabold text-yellow-300 leading-tight">260</div>
+                    </div>
+                </div>
+                <button onclick="openShopModal()" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-extrabold text-xs sm:text-sm uppercase tracking-wider shadow-lg border border-yellow-200 transition active:scale-95 flex items-center gap-1.5">
+                    <span>🛒</span>
+                    <span>Tienda de Personajes</span>
+                </button>
+            </div>
+        </div>
+
+        <p class="text-slate-300 text-xs sm:text-sm mb-4 max-w-3xl text-center">
+            Derrota <span class="text-lime-400 font-bold">Saibamans</span> y <span class="text-cyan-400 font-bold">Cell Jr.</span>; cada <span class="text-fuchsia-300 font-bold">100 bajas</span> se abre un portal con <span class="text-rose-400 font-bold">Freezer, Cell, Cell Max o Jiren</span>. Al vencer al jefe obtendrás <span class="text-yellow-300 font-bold">EXP masiva</span> y podrás <span class="text-amber-300 font-bold">fusionar 2 poderes</span>.
+        </p>
+
+        <!-- Cuadrícula de personajes desbloqueados listos para jugar -->
+        <div id="unlockedCharactersGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 max-w-5xl w-full">
+            <!-- Generado dinámicamente por JS -->
+        </div>
+
+        <div class="mt-4 pb-2 text-xs text-slate-400 text-center">
+            Moverse: <span class="text-slate-200 font-bold">WASD / Flechas</span> o <span class="text-slate-200 font-bold">Arrastrar Táctil/Ratón</span> &bull; Pausar: <span class="text-slate-200 font-bold">ESC / P</span>
+        </div>
+    </div>
+
+    <!-- MODAL DE TIENDA DE PERSONAJES -->
+    <div id="shopModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-md p-3 sm:p-5 overflow-y-auto">
+        <div class="bg-slate-900 border-2 border-amber-400/60 rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-4 bg-slate-950/80 border-b border-slate-800">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-2xl">🛒</span>
+                    <div>
+                        <h2 class="arcade-font text-sm sm:text-lg text-yellow-300">TIENDA DE PERSONAJES</h2>
+                        <p class="text-xs text-slate-400">Desbloquea y equipa guerreros icónicos de Dragon Ball</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <div class="bg-slate-900 border border-amber-400/50 rounded-xl px-3.5 py-1.5 flex items-center gap-2">
+                        <span>🪙</span>
+                        <span class="text-xs text-amber-200 font-bold uppercase">Zeni:</span>
+                        <span id="shopZeniDisplay" class="text-base font-extrabold text-yellow-300">260</span>
+                    </div>
+                    <button onclick="closeShopModal()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-extrabold text-xs uppercase tracking-wider border border-slate-600 transition">
+                        Cerrar ✕
+                    </button>
+                </div>
+            </div>
+
+            <div id="shopBanner" class="hidden mx-4 sm:mx-6 mt-3 px-4 py-2 rounded-xl text-xs font-bold border"></div>
+
+            <div id="shopCharactersGrid" class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 overflow-y-auto">
+                <!-- Generado por JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE FUSIÓN / MEZCLA DE 2 PODERES TRAS DERROTAR A UN JEFE -->
+    <div id="fusionModal" class="hidden fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/90 backdrop-blur-md p-3 sm:p-5 overflow-y-auto">
+        <div class="bg-slate-900 border-2 border-fuchsia-400/80 rounded-2xl max-w-3xl w-full p-4 sm:p-6 shadow-2xl">
+            <div class="text-center mb-4">
+                <div class="inline-block px-3.5 py-1 rounded-full bg-fuchsia-500/20 border border-fuchsia-400 text-fuchsia-200 text-[11px] font-extrabold uppercase tracking-widest mb-1.5">
+                    ¡Jefe Derrotado &bull; Recompensa Dimensional!
+                </div>
+                <h2 class="arcade-font text-base sm:text-xl text-transparent bg-clip-text bg-gradient-to-r from-fuchsia-300 via-yellow-300 to-cyan-300">
+                    FUSIÓN DE PODERES
+                </h2>
+                <p id="fusionSubtitle" class="text-xs sm:text-sm text-slate-300 mt-1">
+                    Elige <strong class="text-yellow-300">2 poderes</strong> de tu arsenal para mezclarlos en un nuevo poder de gran impacto.
+                </p>
+            </div>
+
+            <!-- Vista previa de la fusión seleccionada -->
+            <div id="fusionPreviewBox" class="mb-4 p-3.5 rounded-2xl bg-slate-950/90 border border-slate-700/90 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <div id="fusionSlotA" class="w-12 h-12 rounded-xl bg-slate-900 border-2 border-dashed border-slate-600 flex items-center justify-center text-xl font-extrabold text-slate-400">1</div>
+                    <span class="text-xl font-extrabold text-fuchsia-400">+</span>
+                    <div id="fusionSlotB" class="w-12 h-12 rounded-xl bg-slate-900 border-2 border-dashed border-slate-600 flex items-center justify-center text-xl font-extrabold text-slate-400">2</div>
+                    <span class="text-xl font-extrabold text-yellow-300">➜</span>
+                    <div id="fusionResultIcon" class="w-12 h-12 rounded-xl bg-gradient-to-br from-fuchsia-600/30 to-cyan-600/30 border-2 border-yellow-400/70 flex items-center justify-center text-2xl">✨</div>
+                </div>
+                <div class="text-center sm:text-left flex-1">
+                    <div id="fusionResultName" class="text-base sm:text-lg font-extrabold text-yellow-300">Selecciona 2 poderes abajo</div>
+                    <div id="fusionResultDesc" class="text-xs text-slate-300">Combina técnicas o auras para crear una fusión única en tu barra inferior.</div>
+                </div>
+            </div>
+
+            <!-- Lista de poderes elegibles para mezclar -->
+            <div id="fusionCandidatesGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 max-h-60 overflow-y-auto pr-1 mb-4">
+                <!-- Generado por JS -->
+            </div>
+
+            <div class="flex items-center justify-end gap-3">
+                <button id="btnConfirmFusion" disabled class="w-full sm:w-auto px-6 py-3 rounded-xl font-extrabold text-xs sm:text-sm uppercase tracking-wider transition disabled:opacity-40 disabled:cursor-not-allowed bg-gradient-to-r from-fuchsia-500 via-purple-500 to-amber-400 hover:from-fuchsia-400 hover:to-amber-300 text-slate-950 shadow-lg border border-yellow-200">
+                    ⚡ Fusionar Poderes
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANTALLA 2: SUBIDA DE NIVEL -->
+    <div id="levelUpModal" class="hidden fixed inset-0 z-40 flex flex-col items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+        <div class="text-center mb-5">
+            <div class="inline-block px-4 py-1 rounded-full bg-yellow-400/20 border border-yellow-400 text-yellow-300 text-xs font-extrabold uppercase tracking-widest mb-2">
+                ¡Límite Roto!
+            </div>
+            <h2 class="arcade-font text-lg sm:text-2xl text-yellow-300 drop-shadow">NIVEL <span id="modalNewLevel">2</span> ALCANZADO</h2>
+            <p class="text-slate-300 text-xs sm:text-sm mt-1">Elige un poder para añadirlo o mejorarlo en tu barra inferior</p>
+        </div>
+
+        <div id="upgradeCardsContainer" class="grid grid-cols-1 md:grid-cols-3 gap-4 max-w-4xl w-full"></div>
+    </div>
+
+    <!-- PANTALLA 3: PAUSA -->
+    <div id="pauseModal" class="hidden fixed inset-0 z-40 flex flex-col items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="bg-slate-900 border-2 border-slate-700 rounded-2xl p-6 max-w-sm w-full text-center shadow-2xl">
+            <h2 class="arcade-font text-lg text-yellow-400 mb-3">PAUSA</h2>
+            <p class="text-slate-300 text-sm mb-5">Organiza tus poderes en la barra inferior o visita la tienda de personajes.</p>
+            <div class="space-y-3">
+                <button id="btnResume" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold uppercase tracking-wider text-sm transition">
+                    Continuar
+                </button>
+                <button onclick="openShopModal()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold uppercase tracking-wider text-sm transition">
+                    🛒 Tienda de Personajes
+                </button>
+                <button onclick="resetToMenu()" class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold uppercase tracking-wider text-sm border border-slate-600 transition">
+                    Cambiar Guerrero
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANTALLA 4: GAME OVER -->
+    <div id="gameOverModal" class="hidden fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/90 backdrop-blur-md p-4">
+        <div class="bg-slate-900 border-2 border-rose-500/60 rounded-2xl p-6 sm:p-7 max-w-md w-full text-center shadow-2xl">
+            <h2 class="arcade-font text-xl sm:text-2xl text-rose-500 mb-2">DERROTADO</h2>
+            <p class="text-slate-300 text-sm mb-4">Las hordas y los jefes del portal han superado tu defensa.</p>
+
+            <div class="mb-4 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-extrabold">
+                🪙 Zeni acumulado total: <span id="gameOverZeni" class="text-yellow-300 text-sm">0</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 bg-slate-950/80 p-4 rounded-xl border border-slate-800 mb-6 text-left">
+                <div>
+                    <div class="text-[11px] text-slate-400 uppercase font-bold">Tiempo</div>
+                    <div id="statTime" class="text-lg font-extrabold text-yellow-400">00:00</div>
+                </div>
+                <div>
+                    <div class="text-[11px] text-slate-400 uppercase font-bold">Oleada</div>
+                    <div id="statWave" class="text-lg font-extrabold text-emerald-400">1</div>
+                </div>
+                <div>
+                    <div class="text-[11px] text-slate-400 uppercase font-bold">Derrotados</div>
+                    <div id="statKills" class="text-lg font-extrabold text-rose-400">0</div>
+                </div>
+                <div>
+                    <div class="text-[11px] text-slate-400 uppercase font-bold">Nivel Final</div>
+                    <div id="statLevel" class="text-lg font-extrabold text-cyan-400">1</div>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2.5">
+                <button id="btnRestartSame" class="flex-1 py-3 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 text-slate-950 font-extrabold uppercase tracking-wider text-xs sm:text-sm shadow-lg transition">
+                    Reintentar
+                </button>
+                <button onclick="openShopModal()" class="flex-1 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold uppercase tracking-wider text-xs sm:text-sm border border-yellow-200 transition">
+                    🛒 Tienda
+                </button>
+                <button onclick="resetToMenu()" class="flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold uppercase tracking-wider text-xs sm:text-sm border border-slate-600 transition">
+                    Menú
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================================
+        // PERSISTENCIA SEGURA EN LOCALSTORAGE (ZENI, DESBLOQUEOS Y SELECCIÓN)
+        // ============================================================================
+        const STORAGE_KEY = 'saiyan_survivor_save_v1';
+        let memoryFallback = {
+            zeni: 260,
+            unlocked: ['goku', 'vegeta'],
+            selectedId: 'goku'
+        };
+
+        function loadSaveData() {
+            try {
+                const raw = window.localStorage.getItem(STORAGE_KEY);
+                if (!raw) return { ...memoryFallback };
+                const parsed = JSON.parse(raw);
+                const unlocked = Array.isArray(parsed.unlocked) && parsed.unlocked.length > 0
+                    ? Array.from(new Set(['goku', 'vegeta', ...parsed.unlocked]))
+                    : ['goku', 'vegeta'];
+                const zeni = typeof parsed.zeni === 'number' && !Number.isNaN(parsed.zeni) ? Math.max(0, Math.floor(parsed.zeni)) : 260;
+                const selectedId = unlocked.includes(parsed.selectedId) ? parsed.selectedId : unlocked[0];
+                return { zeni, unlocked, selectedId };
+            } catch (err) {
+                return { ...memoryFallback };
+            }
+        }
+
+        function saveProgress() {
+            memoryFallback = {
+                zeni: saveData.zeni,
+                unlocked: [...saveData.unlocked],
+                selectedId: saveData.selectedId
+            };
+            try {
+                window.localStorage.setItem(STORAGE_KEY, JSON.stringify(memoryFallback));
+            } catch (err) {
+                // Fallback seguro en memoria
+            }
+        }
+
+        let saveData = loadSaveData();
+
+        // ============================================================================
+        // AUDIO SINTETIZADO (WEB AUDIO API CON MUTE)
+        // ============================================================================
+        const AudioSys = {
+            ctx: null,
+            muted: false,
+            init() {
+                if (!this.ctx) {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (AC) this.ctx = new AC();
+                }
+            },
+            toggleMute() {
+                this.muted = !this.muted;
+                document.getElementById('iconSoundOn').classList.toggle('hidden', this.muted);
+                document.getElementById('iconSoundOff').classList.toggle('hidden', !this.muted);
+            },
+            playTone(freq, type, duration, vol = 0.07) {
+                if (this.muted) return;
+                try {
+                    if (!this.ctx) return;
+                    if (this.ctx.state === 'suspended') this.ctx.resume();
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq * 0.42), this.ctx.currentTime + duration);
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch (e) {}
+            },
+            shoot() { this.playTone(540, 'triangle', 0.08, 0.035); },
+            hit() { this.playTone(150, 'sawtooth', 0.08, 0.05); },
+            gem() { this.playTone(900, 'sine', 0.08, 0.045); },
+            swap() { this.playTone(680, 'sine', 0.07, 0.05); },
+            portalOpen() {
+                this.playTone(220, 'sawtooth', 0.35, 0.08);
+                setTimeout(() => this.playTone(330, 'triangle', 0.35, 0.08), 110);
+                setTimeout(() => this.playTone(495, 'sine', 0.45, 0.09), 220);
+            },
+            fusionSound() {
+                this.playTone(523, 'triangle', 0.16, 0.08);
+                setTimeout(() => this.playTone(659, 'triangle', 0.18, 0.08), 90);
+                setTimeout(() => this.playTone(784, 'square', 0.22, 0.08), 180);
+                setTimeout(() => this.playTone(1046, 'sine', 0.35, 0.09), 280);
+            },
+            buy() {
+                this.playTone(587, 'triangle', 0.11, 0.06);
+                setTimeout(() => this.playTone(880, 'triangle', 0.16, 0.06), 80);
+            },
+            levelUp() {
+                this.playTone(440, 'square', 0.14, 0.06);
+                setTimeout(() => this.playTone(660, 'square', 0.18, 0.06), 95);
+                setTimeout(() => this.playTone(880, 'square', 0.25, 0.07), 190);
+            }
+        };
+
+        document.getElementById('btnMute').addEventListener('click', () => AudioSys.toggleMute());
+
+        // ============================================================================
+        // CANVAS Y CONTROLES
+        // ============================================================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        let gameState = 'MENU';
+        let stateBeforeShop = 'MENU';
+        let selectedCharacterId = saveData.selectedId || 'goku';
+        let lastTime = 0;
+        let elapsedTime = 0;
+        let wave = 1;
+        let kills = 0;
+        let nextPortalThreshold = 100;
+        let portalCycleCount = 0;
+        let activePortal = null;
+        let screenShake = 0;
+
+        const keys = {};
+        const pointer = { active: false, startX: 0, startY: 0, currX: 0, currY: 0 };
+
+        window.addEventListener('keydown', (e) => {
+            keys[e.code] = true;
+            if (e.code === 'Escape' || e.code === 'KeyP') {
+                if (!document.getElementById('shopModal').classList.contains('hidden')) {
+                    closeShopModal();
+                } else if (gameState === 'PLAYING' || gameState === 'PAUSED') {
+                    togglePause();
+                }
+            }
+        });
+        window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+        canvas.addEventListener('pointerdown', (e) => {
+            if (gameState !== 'PLAYING') return;
+            pointer.active = true;
+            pointer.startX = e.clientX;
+            pointer.startY = e.clientY;
+            pointer.currX = e.clientX;
+            pointer.currY = e.clientY;
+        });
+        window.addEventListener('pointermove', (e) => {
+            if (!pointer.active) return;
+            pointer.currX = e.clientX;
+            pointer.currY = e.clientY;
+        });
+        window.addEventListener('pointerup', () => { pointer.active = false; });
+
+        // ============================================================================
+        // CATÁLOGO DE PODERES BASE Y FUSIONES
+        // ============================================================================
+        const POWERS_CATALOG = {
+            kamehameha: {
+                id: 'kamehameha',
+                name: 'Kamehameha',
+                icon: '🌊',
+                kind: 'DISPARO',
+                color: '#38bdf8',
+                shotType: 'beam',
+                baseDmg: 24,
+                pierce: 3,
+                desc: 'Ráfaga de energía azul perforante hacia el enemigo más cercano.'
+            },
+            galick: {
+                id: 'galick',
+                name: 'Cañón Galick',
+                icon: '💜',
+                kind: 'DISPARO',
+                color: '#c084fc',
+                shotType: 'twin',
+                baseDmg: 21,
+                pierce: 2,
+                desc: 'Disparo rápido de energía violeta de alta cadencia.'
+            },
+            hakai: {
+                id: 'hakai',
+                name: 'Esfera Hakai',
+                icon: '🔮',
+                kind: 'DESTRUCCIÓN',
+                color: '#a855f7',
+                shotType: 'orb_shot',
+                baseDmg: 36,
+                pierce: 2,
+                desc: 'Esfera de destrucción morada de alto daño y gran impacto.'
+            },
+            meteor_blaster: {
+                id: 'meteor_blaster',
+                name: 'Blaster Meteoro',
+                icon: '💚',
+                kind: 'EXPLOSIVO',
+                color: '#22c55e',
+                shotType: 'orb_shot',
+                baseDmg: 32,
+                pierce: 2,
+                desc: 'Descarga explosiva de energía verde que castiga hordas.'
+            },
+            masenko: {
+                id: 'masenko',
+                name: 'Masenko',
+                icon: '🔆',
+                kind: 'DISPARO',
+                color: '#facc15',
+                shotType: 'beam',
+                baseDmg: 25,
+                pierce: 2,
+                desc: 'Rayo concentrado de Ki dorado con excelente velocidad.'
+            },
+            kienzan: {
+                id: 'kienzan',
+                name: 'Kienzan',
+                icon: '💿',
+                kind: 'CORTE',
+                color: '#fde047',
+                shotType: 'blade',
+                baseDmg: 23,
+                pierce: 5,
+                desc: 'Disco cortante de energía que atraviesa múltiples enemigos.'
+            },
+            spirit_sword: {
+                id: 'spirit_sword',
+                name: 'Espada de Ki',
+                icon: '⚔️',
+                kind: 'HOJA KI',
+                color: '#60a5fa',
+                shotType: 'blade',
+                baseDmg: 27,
+                pierce: 4,
+                desc: 'Corte de energía azul afilado de alta perforación.'
+            },
+            aura_ssj: {
+                id: 'aura_ssj',
+                name: 'Aura SSJ',
+                icon: '🌟',
+                kind: 'AURA',
+                color: '#facc15',
+                shotType: 'aura',
+                baseDmg: 18,
+                desc: 'Campo dorado de energía que daña continuamente a enemigos cercanos.'
+            },
+            orbitals: {
+                id: 'orbitals',
+                name: 'Esferas Ki',
+                icon: '🌀',
+                kind: 'ORBITAL',
+                color: '#38bdf8',
+                shotType: 'orbital',
+                baseDmg: 25,
+                desc: 'Esferas de energía que giran a tu alrededor golpeando enemigos.'
+            },
+            big_bang: {
+                id: 'big_bang',
+                name: 'Big Bang',
+                icon: '☄️',
+                kind: 'NOVA',
+                color: '#fb923c',
+                shotType: 'nova',
+                baseDmg: 42,
+                desc: 'Explosión radial periódica que daña y empuja a las hordas.'
+            },
+            multishot: {
+                id: 'multishot',
+                name: 'Ráfaga Múltiple',
+                icon: '⚡',
+                kind: 'PASIVA',
+                color: '#fde047',
+                shotType: 'twin',
+                baseDmg: 20,
+                pierce: 2,
+                desc: 'Dispara ráfagas energéticas múltiples con gran cadencia.'
+            },
+            senzu: {
+                id: 'senzu',
+                name: 'Pulso Senzu',
+                icon: '🫘',
+                kind: 'CURA/KI',
+                color: '#4ade80',
+                shotType: 'nova',
+                baseDmg: 28,
+                desc: 'Libera ondas vitales de Ki y refuerza la supervivencia.'
+            },
+            ssj_blue: {
+                id: 'ssj_blue',
+                name: 'Pulso SSJ Blue',
+                icon: '💠',
+                kind: 'DIVINO',
+                color: '#0ea5e9',
+                shotType: 'beam',
+                baseDmg: 30,
+                pierce: 4,
+                desc: 'Ráfaga divina de energía azul de alta potencia.'
+            }
+        };
+
+        // Fusiones especiales con nombre icónico cuando se combinan pares concretos
+        const SPECIAL_FUSIONS = {
+            'big_bang+kamehameha': {
+                name: 'Big Bang Kamehameha',
+                icon: '🌌',
+                color: '#38bdf8',
+                shotType: 'fusion_beam',
+                baseDmg: 58,
+                pierce: 7,
+                desc: '¡Fusión suprema! Rayo colosal azul y dorado con explosión en cada impacto.'
+            },
+            'galick+spirit_sword': {
+                name: 'Espada Galick Dimensional',
+                icon: '⚔️',
+                color: '#c084fc',
+                shotType: 'blade',
+                baseDmg: 50,
+                pierce: 8,
+                desc: 'Cuchilla violeta de alta velocidad que corta hordas y jefes.'
+            },
+            'hakai+meteor_blaster': {
+                name: 'Hakai Meteoro Supremo',
+                icon: '🌑',
+                color: '#a855f7',
+                shotType: 'fusion_beam',
+                baseDmg: 64,
+                pierce: 6,
+                desc: 'Destrucción y meteoros combinados con detonaciones devastadoras.'
+            },
+            'kienzan+masenko': {
+                name: 'Disco Masenko Dorado',
+                icon: '🔆',
+                color: '#facc15',
+                shotType: 'blade',
+                baseDmg: 48,
+                pierce: 8,
+                desc: 'Discos dorados de alta velocidad que atraviesan múltiples objetivos.'
+            },
+            'aura_ssj+orbitals': {
+                name: 'Tormenta Orbital Saiyajin',
+                icon: '🌪️',
+                color: '#facc15',
+                shotType: 'orbital',
+                baseDmg: 46,
+                desc: 'Anillo orbital de energía potenciada que gira a gran velocidad.'
+            },
+            'big_bang+hakai': {
+                name: 'Cataclismo Hakai',
+                icon: '💥',
+                color: '#e879f9',
+                shotType: 'fusion_beam',
+                baseDmg: 62,
+                pierce: 7,
+                desc: 'Onda destructiva de altísimo poder con explosión secundaria.'
+            }
+        };
+
+        function buildFusionSpec(powerA, powerB) {
+            const metaA = POWERS_CATALOG[powerA.id] || { id: powerA.id, name: powerA.customName || powerA.id, icon: powerA.icon || '⚡', color: powerA.color || '#facc15', baseDmg: 28, pierce: 3, shotType: 'fusion_beam' };
+            const metaB = POWERS_CATALOG[powerB.id] || { id: powerB.id, name: powerB.customName || powerB.id, icon: powerB.icon || '✨', color: powerB.color || '#38bdf8', baseDmg: 28, pierce: 3, shotType: 'fusion_beam' };
+
+            const key = [powerA.id, powerB.id].sort().join('+');
+            if (SPECIAL_FUSIONS[key]) {
+                const sp = SPECIAL_FUSIONS[key];
+                return {
+                    id: `fusion_${powerA.id}_${powerB.id}_${Date.now().toString(36)}`,
+                    name: sp.name,
+                    icon: sp.icon,
+                    color: sp.color,
+                    shotType: sp.shotType,
+                    baseDmg: sp.baseDmg + (powerA.level + powerB.level) * 5,
+                    pierce: sp.pierce,
+                    explosive: true,
+                    desc: sp.desc
+                };
+            }
+
+            const shortA = metaA.name.split(' ')[0];
+            const shortB = metaB.name.split(' ')[0];
+            const fusedName = `Fusión ${shortA} & ${shortB}`;
+            const combinedDmg = Math.round(((metaA.baseDmg || 26) + (metaB.baseDmg || 26)) * 0.95 + (powerA.level + powerB.level) * 5);
+            const combinedPierce = Math.max(4, (metaA.pierce || 2) + (metaB.pierce || 2));
+            const mixedColor = metaA.color || '#facc15';
+
+            return {
+                id: `fusion_${powerA.id}_${powerB.id}_${Date.now().toString(36)}`,
+                name: fusedName,
+                icon: '🔱',
+                color: mixedColor,
+                shotType: 'fusion_beam',
+                baseDmg: combinedDmg,
+                pierce: combinedPierce,
+                explosive: true,
+                desc: `Mezcla de ${metaA.name} (Nv.${powerA.level}) y ${metaB.name} (Nv.${powerB.level}) con daño aumentado y explosión.`
+            };
+        }
+
+        // ============================================================================
+        // CATÁLOGO DE 7 PERSONAJES DE DRAGON BALL
+        // ============================================================================
+        const CHARACTERS = {
+            goku: {
+                id: 'goku',
+                name: 'SON GOKU',
+                kanji: '悟',
+                role: 'Artista Marcial',
+                price: 0,
+                maxHp: 130,
+                speed: 232,
+                damageMult: 1.15,
+                fireRateMult: 1.0,
+                pickupRadius: 105,
+                accentColor: '#f97316',
+                starterPowerId: 'kamehameha',
+                starterPowerLabel: 'Kamehameha',
+                summary: 'Balanceado, aura dorada/azul y Kamehameha perforante.',
+                stats: { hp: 86, dmg: 88, spd: 78 }
+            },
+            vegeta: {
+                id: 'vegeta',
+                name: 'VEGETA',
+                kanji: '王',
+                role: 'Príncipe Saiyajin',
+                price: 0,
+                maxHp: 112,
+                speed: 262,
+                damageMult: 1.02,
+                fireRateMult: 1.30,
+                pickupRadius: 112,
+                accentColor: '#3b82f6',
+                starterPowerId: 'galick',
+                starterPowerLabel: 'Cañón Galick',
+                summary: 'Rápido, armadura Saiyajin y Cañón Galick de alta cadencia.',
+                stats: { hp: 74, dmg: 80, spd: 94 }
+            },
+            bills: {
+                id: 'bills',
+                name: 'BILLS (BEERUS)',
+                kanji: '破',
+                role: 'Dios de la Destrucción',
+                price: 240,
+                maxHp: 155,
+                speed: 255,
+                damageMult: 1.42,
+                fireRateMult: 1.12,
+                pickupRadius: 130,
+                accentColor: '#a855f7',
+                starterPowerId: 'hakai',
+                starterPowerLabel: 'Esfera Hakai',
+                summary: 'Alto poder destructivo, orejas puntiagudas y energía morada Hakai.',
+                stats: { hp: 96, dmg: 100, spd: 90 }
+            },
+            broly: {
+                id: 'broly',
+                name: 'BROLY',
+                kanji: '暴',
+                role: 'Saiyajin Legendario',
+                price: 210,
+                maxHp: 175,
+                speed: 224,
+                damageMult: 1.36,
+                fireRateMult: 1.05,
+                pickupRadius: 120,
+                accentColor: '#22c55e',
+                starterPowerId: 'meteor_blaster',
+                starterPowerLabel: 'Blaster Meteoro',
+                summary: 'Gran fuerza y daño en área, cabello erizado y aura verde explosiva.',
+                stats: { hp: 100, dmg: 96, spd: 74 }
+            },
+            gohan: {
+                id: 'gohan',
+                name: 'SON GOHAN',
+                kanji: '飯',
+                role: 'Potencial Desatado',
+                price: 130,
+                maxHp: 125,
+                speed: 242,
+                damageMult: 1.24,
+                fireRateMult: 1.14,
+                pickupRadius: 115,
+                accentColor: '#eab308',
+                starterPowerId: 'masenko',
+                starterPowerLabel: 'Masenko',
+                summary: 'Flequillo característico, gi de artes marciales y Masenko veloz.',
+                stats: { hp: 82, dmg: 88, spd: 84 }
+            },
+            krilin: {
+                id: 'krilin',
+                name: 'KRILIN',
+                kanji: '栗',
+                role: 'Guerrero Terrestre',
+                price: 90,
+                maxHp: 108,
+                speed: 254,
+                damageMult: 1.08,
+                fireRateMult: 1.26,
+                pickupRadius: 135,
+                accentColor: '#fb923c',
+                starterPowerId: 'kienzan',
+                starterPowerLabel: 'Kienzan',
+                summary: 'Cabeza rapada con 6 puntos, atuendo naranja/azul y disco Kienzan.',
+                stats: { hp: 70, dmg: 82, spd: 92 }
+            },
+            trunks: {
+                id: 'trunks',
+                name: 'TRUNKS',
+                kanji: '剣',
+                role: 'Guerrero del Futuro',
+                price: 165,
+                maxHp: 120,
+                speed: 258,
+                damageMult: 1.22,
+                fireRateMult: 1.22,
+                pickupRadius: 110,
+                accentColor: '#818cf8',
+                starterPowerId: 'spirit_sword',
+                starterPowerLabel: 'Espada de Ki',
+                summary: 'Cabello lila/azul, chaqueta Capsule Corp y corte de Espada de Ki.',
+                stats: { hp: 78, dmg: 86, spd: 93 }
+            }
+        };
+
+        const CHARACTER_ORDER = ['goku', 'vegeta', 'gohan', 'krilin', 'trunks', 'broly', 'bills'];
+
+        // ============================================================================
+        // JEFES FINALES DE PORTAL (FREEZER, CELL, CELL MAX Y JIREN)
+        // ============================================================================
+        const BOSS_ROSTER = [
+            {
+                key: 'freezer',
+                name: 'FREEZER',
+                title: 'Emperador del Mal',
+                color: '#e879f9',
+                accent: '#c026d3',
+                baseHp: 950,
+                speed: 132,
+                radius: 30,
+                xpBurst: 190,
+                zeniBurst: 110,
+                attackCd: 2.1
+            },
+            {
+                key: 'cell',
+                name: 'CELL PERFECTO',
+                title: 'Bio-Androide Definitivo',
+                color: '#4ade80',
+                accent: '#16a34a',
+                baseHp: 1350,
+                speed: 142,
+                radius: 33,
+                xpBurst: 260,
+                zeniBurst: 150,
+                attackCd: 1.9
+            },
+            {
+                key: 'cell_max',
+                name: 'CELL MAX',
+                title: 'Coloso de la Patrulla Roja',
+                color: '#f87171',
+                accent: '#dc2626',
+                baseHp: 1950,
+                speed: 112,
+                radius: 42,
+                xpBurst: 360,
+                zeniBurst: 210,
+                attackCd: 2.35
+            },
+            {
+                key: 'jiren',
+                name: 'JIREN',
+                title: 'Guerrero del Universo 11',
+                color: '#f97316',
+                accent: '#ea580c',
+                baseHp: 2500,
+                speed: 168,
+                radius: 34,
+                xpBurst: 480,
+                zeniBurst: 280,
+                attackCd: 1.65
+            }
+        ];
+
+        let player = null;
+        let enemies = [];
+        let bossProjectiles = [];
+        let projectiles = [];
+        let gems = [];
+        let particles = [];
+        let floatingTexts = [];
+        let spawnTimer = 0;
+
+        let pendingSwapIndex = null;
+        let draggedSlotIndex = null;
+        let fusionSelectedIndices = [];
+
+        // ============================================================================
+        // RENDERIZADO ESTILO ANIME DE LOS 7 PERSONAJES
+        // ============================================================================
+        function drawAnimeCharacter(targetCtx, cx, cy, opts) {
+            const {
+                id = 'goku',
+                scale = 1,
+                facing = 1,
+                walkPhase = 0,
+                form = 'BASE',
+                time = 0,
+                invuln = false
+            } = opts;
+
+            targetCtx.save();
+            targetCtx.translate(cx, cy);
+            targetCtx.scale(scale, scale);
+
+            if (invuln && Math.floor(invuln * 20) % 2 === 0) {
+                targetCtx.globalAlpha = 0.55;
+            }
+
+            targetCtx.fillStyle = 'rgba(0,0,0,0.42)';
+            targetCtx.beginPath();
+            targetCtx.ellipse(0, 26, 18, 6, 0, 0, Math.PI * 2);
+            targetCtx.fill();
+
+            const customAura = id === 'broly'
+                ? 'rgba(34,197,94,0.55)'
+                : (id === 'bills' ? 'rgba(168,85,247,0.52)' : null);
+
+            if (form !== 'BASE' || customAura) {
+                const isBlue = form === 'SSJ BLUE';
+                const pulse = Math.sin(time * 16) * 4;
+                const innerCol = customAura || (isBlue ? 'rgba(56,189,248,0.65)' : 'rgba(250,204,21,0.62)');
+                const grad = targetCtx.createRadialGradient(0, -2, 6, 0, -2, 32 + pulse);
+                grad.addColorStop(0, innerCol);
+                grad.addColorStop(1, 'rgba(0,0,0,0)');
+                targetCtx.fillStyle = grad;
+                targetCtx.beginPath();
+                targetCtx.arc(0, -2, 32 + pulse, 0, Math.PI * 2);
+                targetCtx.fill();
+            }
+
+            targetCtx.scale(facing, 1);
+
+            const bob = Math.sin(walkPhase) * 2.4;
+            const legSwing = Math.sin(walkPhase) * 7;
+            const armSwing = Math.cos(walkPhase) * 5;
+            const sway = Math.sin(walkPhase * 0.7) * 1.4;
+
+            targetCtx.lineCap = 'round';
+
+            const pantsMain = id === 'goku' || id === 'gohan' || id === 'krilin'
+                ? '#f97316'
+                : (id === 'vegeta' ? '#1d4ed8' : (id === 'bills' ? '#312e81' : '#334155'));
+            const pantsBack = id === 'goku' || id === 'gohan' || id === 'krilin'
+                ? '#ea580c'
+                : (id === 'vegeta' ? '#1e3a8a' : (id === 'bills' ? '#1e1b4b' : '#1e293b'));
+
+            targetCtx.strokeStyle = pantsBack;
+            targetCtx.lineWidth = id === 'broly' ? 7.5 : 6;
+            targetCtx.beginPath();
+            targetCtx.moveTo(-3, 10 + bob);
+            targetCtx.lineTo(-3 - legSwing, 22);
+            targetCtx.stroke();
+
+            targetCtx.strokeStyle = pantsMain;
+            targetCtx.beginPath();
+            targetCtx.moveTo(3, 10 + bob);
+            targetCtx.lineTo(3 + legSwing, 22);
+            targetCtx.stroke();
+
+            targetCtx.fillStyle = id === 'vegeta' ? '#f8fafc' : (id === 'bills' ? '#0f172a' : '#1e293b');
+            targetCtx.fillRect(-7 - legSwing, 20, 8, 5);
+            targetCtx.fillRect(0 + legSwing, 20, 8, 5);
+
+            if (id === 'goku' || id === 'gohan' || id === 'krilin') {
+                targetCtx.fillStyle = '#f97316';
+                targetCtx.beginPath();
+                targetCtx.moveTo(-12, -5 + bob);
+                targetCtx.lineTo(12, -5 + bob);
+                targetCtx.lineTo(10, 12 + bob);
+                targetCtx.lineTo(-10, 12 + bob);
+                targetCtx.closePath();
+                targetCtx.fill();
+
+                targetCtx.fillStyle = '#1e3a8a';
+                targetCtx.beginPath();
+                targetCtx.moveTo(-5, -5 + bob);
+                targetCtx.lineTo(5, -5 + bob);
+                targetCtx.lineTo(0, 4 + bob);
+                targetCtx.closePath();
+                targetCtx.fill();
+
+                targetCtx.fillStyle = '#1d4ed8';
+                targetCtx.fillRect(-10.5, 9 + bob, 21, 4);
+            } else if (id === 'vegeta') {
+                targetCtx.fillStyle = '#1d4ed8';
+                targetCtx.beginPath();
+                targetCtx.moveTo(-12, -5 + bob);
+                targetCtx.lineTo(12, -5 + bob);
+                targetCtx.lineTo(10, 12 + bob);
+                targetCtx.lineTo(-10, 12 + bob);
+                targetCtx.closePath();
+                targetCtx.fill();
+
+                targetCtx.fillStyle = '#f8fafc';
+                targetCtx.beginPath();
+                targetCtx.roundRect(-9, -5 + bob, 18, 12, 3);
+                targetCtx.fill();
+                targetCtx.strokeStyle = '#cbd5e1';
+                targetCtx.lineWidth = 1.5;
+                targetCtx.stroke();
+
+                targetCtx.fillStyle = '#eab308';
+                targetCtx.fillRect(-5, -3 + bob, 10, 7);
+            } else if (id === 'bills') {
+                targetCtx.fillStyle = '#4c1d95';
+                targetCtx.beginPath();
+                targetCtx.moveTo(-12, -5 + bob);
+                targetCtx.lineTo(12, -5 + bob);
+                targetCtx.lineTo(10, 12 + bob);
+                targetCtx.lineTo(-10, 12 + bob);
+                targetCtx.closePath();
+                targetCtx.fill();
+
+                targetCtx.fillStyle = '#facc15';
+                targetCtx.fillRect(-10, -5 + bob, 20, 5);
+                targetCtx.fillStyle = '#06b6d4';
+                targetCtx.fillRect(-8, 7 + bob, 16, 4);
+            } else if (id === 'broly') {
+                targetCtx.fillStyle = '#fdba74';
+                targetCtx.beginPath();
+                targetCtx.moveTo(-15, -6 + bob);
+                targetCtx.lineTo(15, -6 + bob);
+                targetCtx.lineTo(11, 12 + bob);
+                targetCtx.lineTo(-11, 12 + bob);
+                targetCtx.closePath();
+                targetCtx.fill();
+
+                targetCtx.fillStyle = '#15803d';
+                targetCtx.fillRect(-11.5, 8 + bob, 23, 5);
+            } else if (id === 'trunks') {
+                targetCtx.strokeStyle = '#94a3b8';
+                targetCtx.lineWidth = 3;
+                targetCtx.beginPath();
+                targetCtx.moveTo(-12, 6 + bob);
+                targetCtx.lineTo(6, -24 + bob);
+                targetCtx.stroke();
+
+                targetCtx.fillStyle = '#3b82f6';
+                targetCtx.beginPath();
+                targetCtx.moveTo(-12, -5 + bob);
+                targetCtx.lineTo(12, -5 + bob);
+                targetCtx.lineTo(10, 12 + bob);
+                targetCtx.lineTo(-10, 12 + bob);
+                targetCtx.closePath();
+                targetCtx.fill();
+
+                targetCtx.fillStyle = '#1e293b';
+                targetCtx.fillRect(-4, -5 + bob, 8, 15);
+            }
+
+            const skinTone = id === 'bills' ? '#c084fc' : (id === 'broly' ? '#fdba74' : '#fed7aa');
+            targetCtx.strokeStyle = skinTone;
+            targetCtx.lineWidth = id === 'broly' ? 6.5 : 5;
+            targetCtx.beginPath();
+            targetCtx.moveTo(2, -1 + bob);
+            targetCtx.lineTo(8 + armSwing * 0.4, 7 + bob);
+            targetCtx.stroke();
+
+            targetCtx.fillStyle = skinTone;
+            targetCtx.beginPath();
+            targetCtx.ellipse(1, -13 + bob, 10.5, 11.5, 0, 0, Math.PI * 2);
+            targetCtx.fill();
+
+            if (id === 'bills') {
+                targetCtx.fillStyle = '#c084fc';
+                targetCtx.beginPath();
+                targetCtx.moveTo(-6, -15 + bob);
+                targetCtx.lineTo(-20, -22 + bob);
+                targetCtx.lineTo(-5, -10 + bob);
+                targetCtx.closePath();
+                targetCtx.fill();
+
+                targetCtx.beginPath();
+                targetCtx.moveTo(6, -15 + bob);
+                targetCtx.lineTo(18, -21 + bob);
+                targetCtx.lineTo(6, -10 + bob);
+                targetCtx.closePath();
+                targetCtx.fill();
+            }
+
+            let hairColor = '#0f172a';
+            let eyeColor = id === 'bills' ? '#facc15' : '#0f172a';
+            if (form === 'SUPER SAIYAJIN') {
+                hairColor = '#facc15';
+                eyeColor = '#059669';
+            } else if (form === 'SSJ BLUE') {
+                hairColor = '#38bdf8';
+                eyeColor = '#0284c7';
+            } else if (id === 'broly') {
+                hairColor = '#16a34a';
+                eyeColor = '#ef4444';
+            } else if (id === 'trunks') {
+                hairColor = '#818cf8';
+            }
+
+            if (id === 'krilin') {
+                targetCtx.fillStyle = '#1e293b';
+                const dotOffsets = [-3, 0, 3];
+                for (const dx of dotOffsets) {
+                    targetCtx.beginPath();
+                    targetCtx.arc(1 + dx, -18.5 + bob, 1.1, 0, Math.PI * 2);
+                    targetCtx.arc(1 + dx, -16.2 + bob, 1.1, 0, Math.PI * 2);
+                    targetCtx.fill();
+                }
+            }
+
+            targetCtx.strokeStyle = hairColor;
+            targetCtx.lineWidth = 2.2;
+            targetCtx.beginPath();
+            targetCtx.moveTo(2, -16.5 + bob);
+            targetCtx.lineTo(9, -14.5 + bob);
+            targetCtx.stroke();
+
+            targetCtx.fillStyle = eyeColor;
+            targetCtx.beginPath();
+            targetCtx.ellipse(6, -12.5 + bob, 2.6, 1.8, 0.1, 0, Math.PI * 2);
+            targetCtx.fill();
+
+            if (id === 'goku') {
+                targetCtx.fillStyle = hairColor;
+                targetCtx.beginPath();
+                targetCtx.moveTo(-10, -14 + bob);
+                targetCtx.lineTo(-18 + sway, -18 + bob);
+                targetCtx.lineTo(-11, -22 + bob);
+                targetCtx.lineTo(-15 + sway, -30 + bob);
+                targetCtx.lineTo(-4, -26 + bob);
+                targetCtx.lineTo(-2 + sway, -36 + bob);
+                targetCtx.lineTo(5, -26 + bob);
+                targetCtx.lineTo(13 + sway, -32 + bob);
+                targetCtx.lineTo(10, -21 + bob);
+                targetCtx.lineTo(16 + sway, -16 + bob);
+                targetCtx.lineTo(8, -14 + bob);
+                targetCtx.closePath();
+                targetCtx.fill();
+            } else if (id === 'vegeta') {
+                targetCtx.fillStyle = hairColor;
+                targetCtx.beginPath();
+                targetCtx.moveTo(-9, -14 + bob);
+                targetCtx.lineTo(-13 + sway, -25 + bob);
+                targetCtx.lineTo(-6, -24 + bob);
+                targetCtx.lineTo(-5 + sway, -35 + bob);
+                targetCtx.lineTo(2, -26 + bob);
+                targetCtx.lineTo(7 + sway, -37 + bob);
+                targetCtx.lineTo(10, -24 + bob);
+                targetCtx.lineTo(15 + sway, -27 + bob);
+                targetCtx.lineTo(10, -14 + bob);
+                targetCtx.lineTo(5, -20 + bob);
+                targetCtx.lineTo(1, -16 + bob);
+                targetCtx.lineTo(-4, -20 + bob);
+                targetCtx.closePath();
+                targetCtx.fill();
+            } else if (id === 'gohan') {
+                targetCtx.fillStyle = hairColor;
+                targetCtx.beginPath();
+                targetCtx.moveTo(-10, -14 + bob);
+                targetCtx.lineTo(-14 + sway, -24 + bob);
+                targetCtx.lineTo(-4, -29 + bob);
+                targetCtx.lineTo(4 + sway, -32 + bob);
+                targetCtx.lineTo(11, -22 + bob);
+                targetCtx.lineTo(13 + sway, -15 + bob);
+                targetCtx.lineTo(6, -17 + bob);
+                targetCtx.lineTo(2 + sway * 0.5, -13 + bob);
+                targetCtx.lineTo(-2, -17 + bob);
+                targetCtx.lineTo(-7 + sway * 0.5, -13 + bob);
+                targetCtx.closePath();
+                targetCtx.fill();
+            } else if (id === 'broly') {
+                targetCtx.fillStyle = hairColor;
+                targetCtx.beginPath();
+                targetCtx.moveTo(-12, -14 + bob);
+                targetCtx.lineTo(-22 + sway, -22 + bob);
+                targetCtx.lineTo(-14, -28 + bob);
+                targetCtx.lineTo(-18 + sway, -38 + bob);
+                targetCtx.lineTo(-6, -32 + bob);
+                targetCtx.lineTo(-1 + sway, -42 + bob);
+                targetCtx.lineTo(6, -32 + bob);
+                targetCtx.lineTo(17 + sway, -39 + bob);
+                targetCtx.lineTo(13, -26 + bob);
+                targetCtx.lineTo(21 + sway, -18 + bob);
+                targetCtx.lineTo(10, -14 + bob);
+                targetCtx.closePath();
+                targetCtx.fill();
+            } else if (id === 'trunks') {
+                targetCtx.fillStyle = hairColor;
+                targetCtx.beginPath();
+                targetCtx.moveTo(-10, -14 + bob);
+                targetCtx.lineTo(-13 + sway, -24 + bob);
+                targetCtx.lineTo(-4, -29 + bob);
+                targetCtx.lineTo(5 + sway, -28 + bob);
+                targetCtx.lineTo(12, -20 + bob);
+                targetCtx.lineTo(12 + sway * 0.6, -12 + bob);
+                targetCtx.lineTo(5, -16 + bob);
+                targetCtx.lineTo(0, -13 + bob);
+                targetCtx.lineTo(-5, -16 + bob);
+                targetCtx.closePath();
+                targetCtx.fill();
+            }
+
+            targetCtx.restore();
+        }
+
+        function renderPreviewsInDOM() {
+            const t = performance.now() * 0.004;
+            const canvases = document.querySelectorAll('[data-char-preview]');
+            canvases.forEach((c) => {
+                const cid = c.getAttribute('data-char-preview');
+                if (!CHARACTERS[cid]) return;
+                const cCtx = c.getContext('2d');
+                cCtx.clearRect(0, 0, c.width, c.height);
+                drawAnimeCharacter(cCtx, c.width / 2, c.height * 0.58, {
+                    id: cid,
+                    scale: 1.55,
+                    facing: 1,
+                    walkPhase: t,
+                    form: 'BASE',
+                    time: t
+                });
+            });
+        }
+
+        // ============================================================================
+        // SELECCIÓN PRINCIPAL Y TIENDA DE PERSONAJES
+        // ============================================================================
+        function refreshZeniDisplays() {
+            document.getElementById('menuZeniDisplay').textContent = saveData.zeni;
+            document.getElementById('shopZeniDisplay').textContent = saveData.zeni;
+            document.getElementById('hudZeni').textContent = saveData.zeni;
+            document.getElementById('gameOverZeni').textContent = saveData.zeni;
+        }
+
+        function renderUnlockedCharactersGrid() {
+            const grid = document.getElementById('unlockedCharactersGrid');
+            grid.innerHTML = '';
+
+            CHARACTER_ORDER.filter(id => saveData.unlocked.includes(id)).forEach(id => {
+                const ch = CHARACTERS[id];
+                const isSelected = selectedCharacterId === id;
+
+                const card = document.createElement('div');
+                card.className = `character-card cursor-pointer rounded-2xl border-2 p-4 flex flex-col justify-between ${
+                    isSelected ? 'border-yellow-400 shadow-lg shadow-amber-500/20' : 'border-slate-700 hover:border-slate-500'
+                }`;
+                card.onclick = () => {
+                    selectedCharacterId = id;
+                    saveData.selectedId = id;
+                    saveProgress();
+                    startGame(id);
+                };
+
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <span class="px-2 py-0.5 rounded bg-slate-800 text-[11px] font-extrabold uppercase tracking-wider text-slate-200 border border-slate-700">
+                                ${ch.role}
+                            </span>
+                            ${isSelected ? '<span class="px-2 py-0.5 rounded bg-yellow-400/20 text-yellow-300 text-[10px] font-extrabold border border-yellow-400/40">EQUIPADO</span>' : ''}
+                        </div>
+                        <div class="flex items-center gap-3 mb-2.5">
+                            <canvas data-char-preview="${ch.id}" width="80" height="80" class="w-20 h-20 rounded-xl bg-slate-950/90 border border-slate-700 shrink-0"></canvas>
+                            <div class="min-w-0">
+                                <h3 class="text-xl font-extrabold truncate" style="color:${ch.accentColor}">${ch.name}</h3>
+                                <div class="text-xs font-bold text-cyan-300">Poder: ${ch.starterPowerLabel}</div>
+                                <p class="text-xs text-slate-300 mt-0.5 line-clamp-2">${ch.summary}</p>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="mt-2 w-full py-2 rounded-xl font-extrabold uppercase tracking-wider text-xs text-slate-950 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 transition">
+                        Combatir con ${ch.name.split(' ')[0]}
+                    </button>
+                `;
+                grid.appendChild(card);
+            });
+
+            renderPreviewsInDOM();
+        }
+
+        function showShopBanner(msg, type = 'info') {
+            const banner = document.getElementById('shopBanner');
+            banner.classList.remove('hidden', 'bg-emerald-500/20', 'border-emerald-400', 'text-emerald-200', 'bg-rose-500/20', 'border-rose-400', 'text-rose-200', 'bg-cyan-500/20', 'border-cyan-400', 'text-cyan-200');
+            if (type === 'success') {
+                banner.classList.add('bg-emerald-500/20', 'border-emerald-400', 'text-emerald-200');
+            } else if (type === 'error') {
+                banner.classList.add('bg-rose-500/20', 'border-rose-400', 'text-rose-200');
+            } else {
+                banner.classList.add('bg-cyan-500/20', 'border-cyan-400', 'text-cyan-200');
+            }
+            banner.textContent = msg;
+        }
+
+        function renderShopCharacters() {
+            refreshZeniDisplays();
+            const grid = document.getElementById('shopCharactersGrid');
+            grid.innerHTML = '';
+
+            CHARACTER_ORDER.forEach(id => {
+                const ch = CHARACTERS[id];
+                const isUnlocked = saveData.unlocked.includes(id);
+                const isEquipped = selectedCharacterId === id;
+                const canAfford = saveData.zeni >= ch.price;
+
+                const card = document.createElement('div');
+                card.className = `character-card rounded-2xl border-2 p-4 flex flex-col justify-between ${
+                    isEquipped ? 'border-yellow-400' : (isUnlocked ? 'border-emerald-500/50' : 'border-slate-700')
+                }`;
+
+                let actionBtnHtml = '';
+                if (isEquipped) {
+                    actionBtnHtml = `<button disabled class="w-full py-2.5 rounded-xl bg-yellow-400/20 text-yellow-300 border border-yellow-400/50 font-extrabold text-xs uppercase tracking-wider cursor-default">✓ Guerrero Equipado</button>`;
+                } else if (isUnlocked) {
+                    actionBtnHtml = `<button onclick="equipCharacter('${ch.id}')" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs uppercase tracking-wider transition">Equipar Guerrero</button>`;
+                } else {
+                    actionBtnHtml = `<button onclick="buyCharacter('${ch.id}')" class="w-full py-2.5 rounded-xl font-extrabold text-xs uppercase tracking-wider transition ${
+                        canAfford
+                            ? 'bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 shadow-lg'
+                            : 'bg-slate-800 text-slate-400 border border-slate-700 hover:bg-slate-700'
+                    }">Desbloquear &bull; 🪙 ${ch.price} Zeni</button>`;
+                }
+
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-extrabold uppercase tracking-wider text-slate-300">${ch.role}</span>
+                            <span class="text-[11px] font-extrabold ${isUnlocked ? 'text-emerald-400' : 'text-amber-300'}">
+                                ${isUnlocked ? 'DESBLOQUEADO' : `🪙 ${ch.price} ZENI`}
+                            </span>
+                        </div>
+
+                        <div class="flex items-center gap-3 mb-2.5">
+                            <canvas data-char-preview="${ch.id}" width="76" height="76" class="w-[76px] h-[76px] rounded-xl bg-slate-950/90 border border-slate-700 shrink-0"></canvas>
+                            <div>
+                                <h3 class="text-lg font-extrabold leading-tight" style="color:${ch.accentColor}">${ch.name}</h3>
+                                <div class="text-xs font-bold text-cyan-300">Técnica: ${ch.starterPowerLabel}</div>
+                                <p class="text-xs text-slate-300 mt-1 leading-snug">${ch.summary}</p>
+                            </div>
+                        </div>
+
+                        <div class="space-y-1 text-[11px] font-bold bg-slate-950/65 p-2.5 rounded-xl border border-slate-800 mb-3">
+                            <div class="flex items-center justify-between">
+                                <span class="text-slate-400">VIDA</span>
+                                <div class="w-28 h-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="bg-emerald-400 h-full" style="width:${ch.stats.hp}%"></div></div>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-slate-400">PODER</span>
+                                <div class="w-28 h-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="bg-amber-400 h-full" style="width:${ch.stats.dmg}%"></div></div>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-slate-400">VELOCIDAD</span>
+                                <div class="w-28 h-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="bg-cyan-400 h-full" style="width:${ch.stats.spd}%"></div></div>
+                            </div>
+                        </div>
+                    </div>
+                    ${actionBtnHtml}
+                `;
+                grid.appendChild(card);
+            });
+
+            renderPreviewsInDOM();
+        }
+
+        function buyCharacter(id) {
+            const ch = CHARACTERS[id];
+            if (!ch || saveData.unlocked.includes(id)) return;
+            if (saveData.zeni < ch.price) {
+                showShopBanner(`Necesitas ${ch.price - saveData.zeni} Zeni más para desbloquear a ${ch.name}. ¡Derrota Saibamans, Cell Jr. y Jefes del Portal!`, 'error');
+                return;
+            }
+            saveData.zeni -= ch.price;
+            saveData.unlocked.push(id);
+            selectedCharacterId = id;
+            saveData.selectedId = id;
+            saveProgress();
+            AudioSys.buy();
+            showShopBanner(`¡Has desbloqueado y equipado a ${ch.name}!`, 'success');
+            renderUnlockedCharactersGrid();
+            renderShopCharacters();
+        }
+
+        function equipCharacter(id) {
+            if (!saveData.unlocked.includes(id)) return;
+            selectedCharacterId = id;
+            saveData.selectedId = id;
+            saveProgress();
+            AudioSys.swap();
+            showShopBanner(`${CHARACTERS[id].name} está equipado.`, 'info');
+            renderUnlockedCharactersGrid();
+            renderShopCharacters();
+        }
+
+        function openShopModal() {
+            stateBeforeShop = gameState;
+            if (gameState === 'PLAYING') {
+                gameState = 'PAUSED';
+            }
+            document.getElementById('shopBanner').classList.add('hidden');
+            renderShopCharacters();
+            document.getElementById('shopModal').classList.remove('hidden');
+        }
+
+        function closeShopModal() {
+            document.getElementById('shopModal').classList.add('hidden');
+            renderUnlockedCharactersGrid();
+            refreshZeniDisplays();
+
+            if (stateBeforeShop === 'PLAYING') {
+                const wasPausedModalOpen = !document.getElementById('pauseModal').classList.contains('hidden');
+                if (!wasPausedModalOpen) {
+                    gameState = 'PLAYING';
+                    lastTime = performance.now();
+                    requestAnimationFrame(gameLoop);
+                } else {
+                    gameState = 'PAUSED';
+                }
+            } else {
+                gameState = stateBeforeShop;
+            }
+        }
+
+        document.getElementById('btnHudShop').addEventListener('click', openShopModal);
+
+        // ============================================================================
+        // DOCK INFERIOR: ORGANIZAR ORDEN Y CAMBIAR PODERES ACTIVOS/PRIORIDAD
+        // ============================================================================
+        function getSlotMeta(slot) {
+            if (slot.isFusion) {
+                return {
+                    id: slot.id,
+                    name: slot.customName || 'Poder Fusionado',
+                    icon: slot.icon || '🔱',
+                    color: slot.color || '#facc15',
+                    baseDmg: slot.baseDmg || 45,
+                    pierce: slot.pierce || 5,
+                    shotType: slot.shotType || 'fusion_beam',
+                    explosive: true,
+                    desc: slot.desc || 'Poder fusionado de gran impacto.'
+                };
+            }
+            return POWERS_CATALOG[slot.id] || POWERS_CATALOG.kamehameha;
+        }
+
+        function renderPowerDock() {
+            if (!player) return;
+            const container = document.getElementById('powerSlotsContainer');
+            container.innerHTML = '';
+
+            player.powerSlots.forEach((slot, idx) => {
+                const meta = getSlotMeta(slot);
+                const isSelectedSwap = pendingSwapIndex === idx;
+                const isFirstPriority = idx === 0 && slot.enabled;
+
+                const el = document.createElement('div');
+                el.draggable = true;
+                el.className = `power-slot relative shrink-0 w-36 sm:w-44 rounded-xl border p-2 flex flex-col justify-between select-none cursor-grab active:cursor-grabbing ${
+                    slot.enabled
+                        ? (slot.isFusion ? 'bg-slate-900/95 border-fuchsia-400/80 shadow-md shadow-fuchsia-500/15' : 'bg-slate-900/95 border-slate-600')
+                        : 'bg-slate-950/75 border-slate-800 opacity-60'
+                } ${isSelectedSwap ? 'selected-swap' : ''}`;
+
+                el.addEventListener('dragstart', (e) => {
+                    draggedSlotIndex = idx;
+                    e.dataTransfer.effectAllowed = 'move';
+                });
+                el.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    el.classList.add('drag-over');
+                });
+                el.addEventListener('dragleave', () => {
+                    el.classList.remove('drag-over');
+                });
+                el.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    el.classList.remove('drag-over');
+                    if (draggedSlotIndex !== null && draggedSlotIndex !== idx) {
+                        reorderPowerSlots(draggedSlotIndex, idx);
+                    }
+                    draggedSlotIndex = null;
+                });
+
+                const header = document.createElement('div');
+                header.className = 'flex items-center justify-between gap-1';
+                header.innerHTML = `
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <span class="text-base">${meta.icon}</span>
+                        <span class="text-xs font-extrabold truncate ${slot.isFusion ? 'text-fuchsia-200' : 'text-white'}">${meta.name}</span>
+                    </div>
+                    <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700">
+                        ${slot.isFusion ? 'FUS' : `Nv.${slot.level}`}
+                    </span>
+                `;
+
+                const controls = document.createElement('div');
+                controls.className = 'flex items-center justify-between gap-1 mt-1.5 pt-1.5 border-t border-slate-800/90';
+
+                const btnLeft = document.createElement('button');
+                btnLeft.type = 'button';
+                btnLeft.className = 'px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-200 disabled:opacity-30';
+                btnLeft.textContent = '◀';
+                btnLeft.disabled = idx === 0;
+                btnLeft.onclick = (e) => { e.stopPropagation(); reorderPowerSlots(idx, idx - 1); };
+
+                const btnRight = document.createElement('button');
+                btnRight.type = 'button';
+                btnRight.className = 'px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-200 disabled:opacity-30';
+                btnRight.textContent = '▶';
+                btnRight.disabled = idx === player.powerSlots.length - 1;
+                btnRight.onclick = (e) => { e.stopPropagation(); reorderPowerSlots(idx, idx + 1); };
+
+                const btnPriority = document.createElement('button');
+                btnPriority.type = 'button';
+                btnPriority.className = `px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase transition ${
+                    isFirstPriority
+                        ? 'bg-amber-400 text-slate-950'
+                        : 'bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-300 border border-cyan-500/40'
+                }`;
+                btnPriority.textContent = isFirstPriority ? '★ TOP' : 'PRIOR';
+                btnPriority.onclick = (e) => {
+                    e.stopPropagation();
+                    if (!slot.enabled) slot.enabled = true;
+                    reorderPowerSlots(idx, 0);
+                };
+
+                const btnToggle = document.createElement('button');
+                btnToggle.type = 'button';
+                btnToggle.className = `px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase transition ${
+                    slot.enabled
+                        ? 'bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-300 border border-emerald-500/40'
+                        : 'bg-rose-500/25 hover:bg-rose-500/40 text-rose-300 border border-rose-500/40'
+                }`;
+                btnToggle.textContent = slot.enabled ? 'ON' : 'OFF';
+                btnToggle.onclick = (e) => {
+                    e.stopPropagation();
+                    slot.enabled = !slot.enabled;
+                    AudioSys.swap();
+                    renderPowerDock();
+                };
+
+                el.onclick = () => {
+                    if (pendingSwapIndex === null) {
+                        pendingSwapIndex = idx;
+                        document.getElementById('btnCancelSwap').classList.remove('hidden');
+                        document.getElementById('swapHint').innerHTML = `Selecciona otro poder para intercambiar con <strong class="text-cyan-300">${meta.name}</strong>`;
+                        renderPowerDock();
+                    } else if (pendingSwapIndex === idx) {
+                        cancelSwapSelection();
+                    } else {
+                        const prev = pendingSwapIndex;
+                        cancelSwapSelection();
+                        swapTwoPowerSlots(prev, idx);
+                    }
+                };
+
+                controls.appendChild(btnLeft);
+                controls.appendChild(btnRight);
+                controls.appendChild(btnPriority);
+                controls.appendChild(btnToggle);
+
+                el.appendChild(header);
+                el.appendChild(controls);
+                container.appendChild(el);
+            });
+        }
+
+        function cancelSwapSelection() {
+            pendingSwapIndex = null;
+            document.getElementById('btnCancelSwap').classList.add('hidden');
+            document.getElementById('swapHint').innerHTML = `Arrastra o usa <strong class="text-white">◀ ▶</strong> para ordenar &bull; Clic en <strong class="text-cyan-300">PRIOR / ON-OFF</strong> para cambiar cuál usar`;
+            renderPowerDock();
+        }
+
+        document.getElementById('btnCancelSwap').addEventListener('click', cancelSwapSelection);
+
+        function reorderPowerSlots(fromIdx, toIdx) {
+            if (!player || fromIdx === toIdx) return;
+            const [moved] = player.powerSlots.splice(fromIdx, 1);
+            player.powerSlots.splice(toIdx, 0, moved);
+            AudioSys.swap();
+            renderPowerDock();
+        }
+
+        function swapTwoPowerSlots(idxA, idxB) {
+            if (!player || idxA === idxB) return;
+            const temp = player.powerSlots[idxA];
+            player.powerSlots[idxA] = player.powerSlots[idxB];
+            player.powerSlots[idxB] = temp;
+            AudioSys.swap();
+            renderPowerDock();
+        }
+
+        function addOrUpgradePower(powerId) {
+            const existing = player.powerSlots.find(s => s.id === powerId && !s.isFusion);
+            if (existing) {
+                existing.level += 1;
+                existing.enabled = true;
+            } else {
+                player.powerSlots.push({
+                    id: powerId,
+                    level: 1,
+                    enabled: true,
+                    isFusion: false
+                });
+            }
+
+            if (powerId === 'senzu') {
+                player.maxHp += 25;
+                player.hp = Math.min(player.maxHp, player.hp + 45);
+            } else if (powerId === 'ssj_blue') {
+                player.form = 'SSJ BLUE';
+                player.pickupRadius += 30;
+            } else if (powerId === 'aura_ssj' && player.form === 'BASE') {
+                player.form = 'SUPER SAIYAJIN';
+            }
+
+            renderPowerDock();
+        }
+
+        function getPowerLevel(powerId) {
+            if (!player) return 0;
+            const slot = player.powerSlots.find(s => s.id === powerId);
+            return (slot && slot.enabled) ? slot.level : 0;
+        }
+
+        // ============================================================================
+        // MODAL DE FUSIÓN / MEZCLA DE 2 PODERES TRAS DERROTAR A UN JEFE
+        // ============================================================================
+        function openFusionModal() {
+            if (!player) return;
+
+            // Si el jugador aún tiene solo 1 poder, le otorgamos un segundo poder de apoyo antes de fusionar
+            if (player.powerSlots.length < 2) {
+                const fallbackPool = ['orbitals', 'aura_ssj', 'big_bang', 'multishot'].filter(id => id !== player.powerSlots[0]?.id);
+                const extraId = fallbackPool[0] || 'orbitals';
+                player.powerSlots.push({ id: extraId, level: 1, enabled: true, isFusion: false });
+            }
+
+            gameState = 'FUSION';
+            fusionSelectedIndices = [];
+            AudioSys.levelUp();
+            renderFusionModal();
+            document.getElementById('fusionModal').classList.remove('hidden');
+        }
+
+        function renderFusionModal() {
+            const grid = document.getElementById('fusionCandidatesGrid');
+            grid.innerHTML = '';
+
+            const idxA = fusionSelectedIndices[0];
+            const idxB = fusionSelectedIndices[1];
+
+            const slotAEl = document.getElementById('fusionSlotA');
+            const slotBEl = document.getElementById('fusionSlotB');
+            const resIconEl = document.getElementById('fusionResultIcon');
+            const resNameEl = document.getElementById('fusionResultName');
+            const resDescEl = document.getElementById('fusionResultDesc');
+            const btnConfirm = document.getElementById('btnConfirmFusion');
+
+            if (idxA !== undefined && player.powerSlots[idxA]) {
+                const mA = getSlotMeta(player.powerSlots[idxA]);
+                slotAEl.textContent = mA.icon;
+                slotAEl.classList.remove('border-dashed', 'border-slate-600');
+                slotAEl.classList.add('border-solid', 'border-yellow-400');
+            } else {
+                slotAEl.textContent = '1';
+                slotAEl.classList.add('border-dashed', 'border-slate-600');
+                slotAEl.classList.remove('border-solid', 'border-yellow-400');
+            }
+
+            if (idxB !== undefined && player.powerSlots[idxB]) {
+                const mB = getSlotMeta(player.powerSlots[idxB]);
+                slotBEl.textContent = mB.icon;
+                slotBEl.classList.remove('border-dashed', 'border-slate-600');
+                slotBEl.classList.add('border-solid', 'border-yellow-400');
+            } else {
+                slotBEl.textContent = '2';
+                slotBEl.classList.add('border-dashed', 'border-slate-600');
+                slotBEl.classList.remove('border-solid', 'border-yellow-400');
+            }
+
+            if (idxA !== undefined && idxB !== undefined) {
+                const spec = buildFusionSpec(player.powerSlots[idxA], player.powerSlots[idxB]);
+                resIconEl.textContent = spec.icon;
+                resNameEl.textContent = spec.name;
+                resDescEl.textContent = spec.desc;
+                btnConfirm.disabled = false;
+            } else {
+                resIconEl.textContent = '✨';
+                resNameEl.textContent = `Selecciona ${2 - fusionSelectedIndices.length} poder(es) para mezclar`;
+                resDescEl.textContent = 'Combina técnicas o auras para crear una fusión única en tu barra inferior.';
+                btnConfirm.disabled = true;
+            }
+
+            player.powerSlots.forEach((slot, idx) => {
+                const meta = getSlotMeta(slot);
+                const picked = fusionSelectedIndices.includes(idx);
+
+                const card = document.createElement('div');
+                card.className = `fusion-pick-card cursor-pointer rounded-xl border-2 p-3 flex items-center justify-between gap-2 bg-slate-950/75 ${
+                    picked ? 'picked' : 'border-slate-700 hover:border-slate-500'
+                }`;
+                card.onclick = () => {
+                    if (picked) {
+                        fusionSelectedIndices = fusionSelectedIndices.filter(i => i !== idx);
+                    } else if (fusionSelectedIndices.length < 2) {
+                        fusionSelectedIndices.push(idx);
+                    } else {
+                        fusionSelectedIndices = [fusionSelectedIndices[1], idx];
+                    }
+                    AudioSys.swap();
+                    renderFusionModal();
+                };
+
+                card.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="text-2xl shrink-0">${meta.icon}</span>
+                        <div class="min-w-0">
+                            <div class="text-sm font-extrabold text-white truncate">${meta.name}</div>
+                            <div class="text-[11px] font-bold text-cyan-300">${slot.isFusion ? 'Poder Fusionado' : `Nivel ${slot.level}`}</div>
+                        </div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${
+                        picked ? 'bg-yellow-400 text-slate-950' : 'bg-slate-800 text-slate-300'
+                    }">${picked ? 'ELEGIDO' : 'ELEGIR'}</span>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        document.getElementById('btnConfirmFusion').addEventListener('click', () => {
+            if (!player || fusionSelectedIndices.length !== 2) return;
+            const [firstIdx, secondIdx] = [...fusionSelectedIndices].sort((a, b) => a - b);
+            const slotA = player.powerSlots[firstIdx];
+            const slotB = player.powerSlots[secondIdx];
+            if (!slotA || !slotB) return;
+
+            const spec = buildFusionSpec(slotA, slotB);
+
+            // Reemplazamos el primer slot por el nuevo poder fusionado y removemos el segundo
+            const fusedSlot = {
+                id: spec.id,
+                customName: spec.name,
+                icon: spec.icon,
+                color: spec.color,
+                shotType: spec.shotType,
+                baseDmg: spec.baseDmg,
+                pierce: spec.pierce,
+                desc: spec.desc,
+                level: Math.max(slotA.level, slotB.level) + 1,
+                enabled: true,
+                isFusion: true
+            };
+
+            player.powerSlots.splice(secondIdx, 1);
+            player.powerSlots[firstIdx] = fusedSlot;
+
+            // Colocar la fusión al frente de prioridad
+            const [movedFusion] = player.powerSlots.splice(firstIdx, 1);
+            player.powerSlots.unshift(movedFusion);
+
+            fusionSelectedIndices = [];
+            document.getElementById('fusionModal').classList.add('hidden');
+            renderPowerDock();
+            updateHUD();
+            AudioSys.fusionSound();
+            addFloatingText(player.x, player.y - 46, `¡${spec.name.toUpperCase()}!`, '#facc15', 22);
+            spawnExplosion(player.x, player.y, spec.color, 34);
+
+            gameState = 'PLAYING';
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        });
+
+        // ============================================================================
+        // CARTAS DE MEJORA AL SUBIR DE NIVEL
+        // ============================================================================
+        const LEVELUP_CHOICES = [
+            {
+                powerId: 'multishot',
+                title: 'Ráfaga Múltiple Z',
+                desc: 'Suma +1 disparo extra por ráfaga activa y +12% daño de Ki.',
+                icon: '⚡',
+                border: 'border-amber-400',
+                onPick: (p) => { p.bonusProjectiles += 1; p.damageMult += 0.12; }
+            },
+            {
+                powerId: 'aura_ssj',
+                title: 'Aura Super Saiyajin',
+                desc: 'Despliega o potencia tu campo de energía alrededor del guerrero.',
+                icon: '🌟',
+                border: 'border-yellow-300',
+                onPick: (p) => { p.damageMult += 0.08; }
+            },
+            {
+                powerId: 'orbitals',
+                title: 'Esferas de Energía',
+                desc: 'Invoca o mejora esferas de Ki que orbitan golpeando enemigos.',
+                icon: '🌀',
+                border: 'border-sky-400',
+                onPick: (p) => { p.fireRateMult += 0.08; }
+            },
+            {
+                powerId: 'big_bang',
+                title: 'Ataque Big Bang',
+                desc: 'Detona una onda radial periódica que daña y empuja enemigos.',
+                icon: '☄️',
+                border: 'border-orange-400',
+                onPick: (p) => { p.damageMult += 0.10; }
+            },
+            {
+                powerId: 'senzu',
+                title: 'Semilla del Ermitaño',
+                desc: 'Sube +25 Vida Máxima, cura 45 HP y añade +8% velocidad.',
+                icon: '🫘',
+                border: 'border-emerald-400',
+                onPick: (p) => { p.speed *= 1.08; }
+            },
+            {
+                powerId: 'ssj_blue',
+                title: 'Despertar SSJ Blue',
+                desc: 'Transformación divina: +25% daño, +18% cadencia y mayor imán de Ki.',
+                icon: '💠',
+                border: 'border-cyan-400',
+                onPick: (p) => { p.damageMult += 0.25; p.fireRateMult += 0.18; }
+            }
+        ];
+
+        const ACTIVE_WEAPON_IDS = [
+            'kamehameha', 'galick', 'hakai', 'meteor_blaster', 'masenko',
+            'kienzan', 'spirit_sword', 'multishot', 'senzu', 'ssj_blue'
+        ];
+
+        // ============================================================================
+        // INICIO, REINICIO Y PAUSA
+        // ============================================================================
+        function startGame(charId) {
+            AudioSys.init();
+            const chosenId = saveData.unlocked.includes(charId) ? charId : 'goku';
+            selectedCharacterId = chosenId;
+            saveData.selectedId = chosenId;
+            saveProgress();
+
+            const cfg = CHARACTERS[chosenId];
+
+            player = {
+                id: cfg.id,
+                name: cfg.name,
+                x: 0,
+                y: 0,
+                radius: 18,
+                hp: cfg.maxHp,
+                maxHp: cfg.maxHp,
+                speed: cfg.speed,
+                damageMult: cfg.damageMult,
+                fireRateMult: cfg.fireRateMult,
+                pickupRadius: cfg.pickupRadius,
+                accentColor: cfg.accentColor,
+                level: 1,
+                xp: 0,
+                xpToNext: 28,
+                form: 'BASE',
+                facing: 1,
+                walkAnim: 0,
+                invulnTimer: 0,
+                shootTimer: 0,
+                novaTimer: 2.2,
+                orbitAngle: 0,
+                bonusProjectiles: 0,
+                powerSlots: [
+                    { id: cfg.starterPowerId, level: 1, enabled: true, isFusion: false }
+                ]
+            };
+
+            enemies = [];
+            bossProjectiles = [];
+            projectiles = [];
+            gems = [];
+            particles = [];
+            floatingTexts = [];
+            elapsedTime = 0;
+            wave = 1;
+            kills = 0;
+            nextPortalThreshold = 100;
+            portalCycleCount = 0;
+            activePortal = null;
+            spawnTimer = 0;
+            pendingSwapIndex = null;
+            fusionSelectedIndices = [];
+
+            document.getElementById('selectScreen').classList.add('hidden');
+            document.getElementById('gameOverModal').classList.add('hidden');
+            document.getElementById('pauseModal').classList.add('hidden');
+            document.getElementById('levelUpModal').classList.add('hidden');
+            document.getElementById('fusionModal').classList.add('hidden');
+            document.getElementById('shopModal').classList.add('hidden');
+            document.getElementById('bossHudBar').classList.add('hidden');
+            document.getElementById('hud').classList.remove('hidden');
+            document.getElementById('bottomPowerDock').classList.remove('hidden');
+
+            const avatar = document.getElementById('hudAvatar');
+            avatar.textContent = cfg.kanji;
+            avatar.style.borderColor = cfg.accentColor;
+            document.getElementById('hudName').textContent = cfg.name;
+            document.getElementById('hudName').style.color = cfg.accentColor;
+
+            renderPowerDock();
+            updateHUD();
+
+            for (let i = 0; i < 8; i++) spawnEnemy();
+
+            gameState = 'PLAYING';
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function resetToMenu() {
+            gameState = 'MENU';
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('bossHudBar').classList.add('hidden');
+            document.getElementById('bottomPowerDock').classList.add('hidden');
+            document.getElementById('pauseModal').classList.add('hidden');
+            document.getElementById('gameOverModal').classList.add('hidden');
+            document.getElementById('levelUpModal').classList.add('hidden');
+            document.getElementById('fusionModal').classList.add('hidden');
+            document.getElementById('shopModal').classList.add('hidden');
+            document.getElementById('selectScreen').classList.remove('hidden');
+            renderUnlockedCharactersGrid();
+            refreshZeniDisplays();
+        }
+
+        function togglePause() {
+            if (gameState === 'PLAYING') {
+                gameState = 'PAUSED';
+                document.getElementById('pauseModal').classList.remove('hidden');
+            } else if (gameState === 'PAUSED') {
+                gameState = 'PLAYING';
+                document.getElementById('pauseModal').classList.add('hidden');
+                lastTime = performance.now();
+                requestAnimationFrame(gameLoop);
+            }
+        }
+
+        document.getElementById('btnPause').addEventListener('click', togglePause);
+        document.getElementById('btnResume').addEventListener('click', togglePause);
+        document.getElementById('btnRestartSame').addEventListener('click', () => startGame(selectedCharacterId));
+
+        // ============================================================================
+        // PORTALES CADA 100 ENEMIGOS Y JEFES FINALES (FREEZER, CELL, CELL MAX, JIREN)
+        // ============================================================================
+        function triggerPortalAndBoss() {
+            const bossTemplate = BOSS_ROSTER[portalCycleCount % BOSS_ROSTER.length];
+            const scaleFactor = 1 + Math.floor(portalCycleCount / BOSS_ROSTER.length) * 0.55 + (portalCycleCount * 0.14);
+            portalCycleCount += 1;
+            nextPortalThreshold += 100;
+
+            const angle = Math.random() * Math.PI * 2;
+            const px = player.x + Math.cos(angle) * 230;
+            const py = player.y + Math.sin(angle) * 230;
+
+            activePortal = {
+                x: px,
+                y: py,
+                radius: 46,
+                timer: 6.5,
+                color: bossTemplate.color
+            };
+
+            const maxHp = Math.round(bossTemplate.baseHp * scaleFactor);
+
+            enemies.push({
+                isBoss: true,
+                bossKey: bossTemplate.key,
+                bossName: bossTemplate.name,
+                bossTitle: bossTemplate.title,
+                color: bossTemplate.color,
+                accent: bossTemplate.accent,
+                xpBurst: Math.round(bossTemplate.xpBurst * scaleFactor),
+                zeniBurst: Math.round(bossTemplate.zeniBurst * scaleFactor),
+                attackTimer: 1.2,
+                attackCd: bossTemplate.attackCd,
+                dashTimer: 0,
+                vx: 0,
+                vy: 0,
+                x: px,
+                y: py,
+                radius: bossTemplate.radius,
+                hp: maxHp,
+                maxHp,
+                speed: bossTemplate.speed,
+                damage: Math.round(18 * scaleFactor),
+                xpValue: 50,
+                zeniReward: 40,
+                hitFlash: 0,
+                anim: 0
+            });
+
+            screenShake = 10;
+            AudioSys.portalOpen();
+            spawnExplosion(px, py, bossTemplate.color, 36);
+            addFloatingText(player.x, player.y - 54, `¡PORTAL ABIERTO: ${bossTemplate.name}!`, bossTemplate.color, 22);
+        }
+
+        function spawnBossAttackPattern(boss) {
+            const toPlayer = Math.atan2(player.y - boss.y, player.x - boss.x);
+
+            if (boss.bossKey === 'freezer') {
+                // Rayo de la muerte triple + disco cortante
+                for (let i = -1; i <= 1; i++) {
+                    const a = toPlayer + i * 0.22;
+                    bossProjectiles.push({
+                        x: boss.x, y: boss.y,
+                        vx: Math.cos(a) * 340,
+                        vy: Math.sin(a) * 340,
+                        radius: 8,
+                        damage: Math.max(12, Math.round(boss.damage * 0.7)),
+                        color: '#e879f9',
+                        life: 2.6
+                    });
+                }
+            } else if (boss.bossKey === 'cell') {
+                // Anillo de ondas energéticas de 8 direcciones
+                for (let i = 0; i < 8; i++) {
+                    const a = toPlayer + (i * Math.PI * 2) / 8;
+                    bossProjectiles.push({
+                        x: boss.x, y: boss.y,
+                        vx: Math.cos(a) * 265,
+                        vy: Math.sin(a) * 265,
+                        radius: 9,
+                        damage: Math.max(13, Math.round(boss.damage * 0.72)),
+                        color: '#4ade80',
+                        life: 2.8
+                    });
+                }
+            } else if (boss.bossKey === 'cell_max') {
+                // Carga colosal + proyectiles pesados
+                boss.dashTimer = 0.45;
+                boss.vx = Math.cos(toPlayer) * 360;
+                boss.vy = Math.sin(toPlayer) * 360;
+                spawnExplosion(boss.x, boss.y, '#ef4444', 18);
+                for (let i = -2; i <= 2; i++) {
+                    const a = toPlayer + i * 0.18;
+                    bossProjectiles.push({
+                        x: boss.x, y: boss.y,
+                        vx: Math.cos(a) * 250,
+                        vy: Math.sin(a) * 250,
+                        radius: 12,
+                        damage: Math.max(16, Math.round(boss.damage * 0.85)),
+                        color: '#f87171',
+                        life: 3.0
+                    });
+                }
+            } else if (boss.bossKey === 'jiren') {
+                // Ondas de impacto rápidas y precisas
+                boss.dashTimer = 0.35;
+                boss.vx = Math.cos(toPlayer) * 430;
+                boss.vy = Math.sin(toPlayer) * 430;
+                for (let i = -1; i <= 1; i++) {
+                    const a = toPlayer + i * 0.14;
+                    bossProjectiles.push({
+                        x: boss.x, y: boss.y,
+                        vx: Math.cos(a) * 410,
+                        vy: Math.sin(a) * 410,
+                        radius: 9,
+                        damage: Math.max(16, Math.round(boss.damage * 0.85)),
+                        color: '#fb923c',
+                        life: 2.4
+                    });
+                }
+            }
+        }
+
+        // ============================================================================
+        // GENERACIÓN DE ENEMIGOS BASE: SAIBAMANS Y CELL JR.
+        // ============================================================================
+        function spawnEnemy() {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = Math.max(canvas.width, canvas.height) * 0.62 + 65;
+            const ex = player.x + Math.cos(angle) * dist;
+            const ey = player.y + Math.sin(angle) * dist;
+
+            const cellJrChance = Math.min(0.68, Math.max(0.15, (wave - 1) * 0.14));
+            const isCellJr = Math.random() < cellJrChance;
+            const isElite = isCellJr && wave >= 2 && Math.random() < 0.14;
+
+            if (isElite) {
+                enemies.push({
+                    isBoss: false,
+                    type: 'celljr_elite',
+                    x: ex, y: ey,
+                    radius: 25,
+                    hp: 130 + wave * 34,
+                    maxHp: 130 + wave * 34,
+                    speed: 120 + Math.min(45, wave * 3),
+                    damage: 22,
+                    xpValue: 24,
+                    zeniReward: 22,
+                    hitFlash: 0,
+                    anim: Math.random() * 10
+                });
+            } else if (isCellJr) {
+                enemies.push({
+                    isBoss: false,
+                    type: 'celljr',
+                    x: ex, y: ey,
+                    radius: 15,
+                    hp: 40 + wave * 11,
+                    maxHp: 40 + wave * 11,
+                    speed: 142 + Math.min(55, wave * 4),
+                    damage: 13,
+                    xpValue: 8,
+                    zeniReward: 10,
+                    hitFlash: 0,
+                    anim: Math.random() * 10
+                });
+            } else {
+                enemies.push({
+                    isBoss: false,
+                    type: 'saibaman',
+                    x: ex, y: ey,
+                    radius: 14,
+                    hp: 20 + wave * 6,
+                    maxHp: 20 + wave * 6,
+                    speed: 112 + Math.min(55, wave * 3.5),
+                    damage: 9,
+                    xpValue: 4,
+                    zeniReward: 6,
+                    hitFlash: 0,
+                    anim: Math.random() * 10
+                });
+            }
+        }
+
+        // ============================================================================
+        // ACTUALIZACIÓN DE SIMULACIÓN Y PODERES RESPETANDO ORDEN Y PRIORIDAD
+        // ============================================================================
+        function update(dt) {
+            elapsedTime += dt;
+            const newWave = Math.floor(elapsedTime / 24) + 1;
+            if (newWave > wave) {
+                wave = newWave;
+                const waveBonus = 25 * wave;
+                saveData.zeni += waveBonus;
+                saveProgress();
+                addFloatingText(player.x, player.y - 44, `¡OLEADA ${wave}! +${waveBonus} ZENI`, '#facc15', 20);
+                const burst = Math.min(20, 6 + wave * 2);
+                for (let i = 0; i < burst; i++) spawnEnemy();
+            }
+
+            if (activePortal) {
+                activePortal.timer -= dt;
+                if (activePortal.timer <= 0) activePortal = null;
+            }
+
+            spawnTimer -= dt;
+            const spawnInterval = Math.max(0.18, 1.0 - wave * 0.08);
+            if (spawnTimer <= 0) {
+                spawnTimer = spawnInterval;
+                const count = wave >= 4 ? 2 : 1;
+                for (let i = 0; i < count; i++) spawnEnemy();
+            }
+
+            // Movimiento
+            let mx = 0;
+            let my = 0;
+            if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
+            if (keys['KeyS'] || keys['ArrowDown']) my += 1;
+            if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+            if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+
+            if (pointer.active) {
+                const dx = pointer.currX - pointer.startX;
+                const dy = pointer.currY - pointer.startY;
+                const d = Math.hypot(dx, dy);
+                if (d > 10) {
+                    mx = dx / d;
+                    my = dy / d;
+                }
+            }
+
+            if (mx !== 0 || my !== 0) {
+                const len = Math.hypot(mx, my);
+                mx /= len;
+                my /= len;
+                player.x += mx * player.speed * dt;
+                player.y += my * player.speed * dt;
+                player.walkAnim += dt * 12;
+                if (mx > 0.1) player.facing = 1;
+                else if (mx < -0.1) player.facing = -1;
+            }
+
+            if (player.invulnTimer > 0) player.invulnTimer -= dt;
+
+            // Disparo principal según prioridad en powerSlots (incluye poderes fusionados)
+            const activeWeaponSlot = player.powerSlots.find(s => s.enabled && (s.isFusion || ACTIVE_WEAPON_IDS.includes(s.id)));
+            const priorityBoost = activeWeaponSlot && player.powerSlots[0]?.id === activeWeaponSlot.id ? 1.22 : 1.0;
+
+            player.shootTimer -= dt;
+            const wMeta = getSlotMeta(activeWeaponSlot || { id: 'kamehameha' });
+            const baseCd = activeWeaponSlot?.isFusion ? 0.38 : ((wMeta.shotType === 'twin' || wMeta.shotType === 'blade') ? 0.45 : 0.62);
+            const cd = baseCd / (player.fireRateMult * priorityBoost);
+
+            if (activeWeaponSlot && player.shootTimer <= 0 && enemies.length > 0) {
+                let nearest = null;
+                let minDist = Infinity;
+                for (const e of enemies) {
+                    const d = Math.hypot(e.x - player.x, e.y - player.y);
+                    if (d < minDist) {
+                        minDist = d;
+                        nearest = e;
+                    }
+                }
+
+                if (nearest && minDist < 820) {
+                    player.shootTimer = cd;
+                    const baseAngle = Math.atan2(nearest.y - player.y, nearest.x - player.x);
+                    const totalShots = 1 + player.bonusProjectiles + (wMeta.shotType === 'twin' ? 1 : 0) + (activeWeaponSlot.isFusion ? 1 : 0);
+                    const spread = 0.13;
+                    const color = player.form === 'SSJ BLUE' && !activeWeaponSlot.isFusion ? '#38bdf8' : wMeta.color;
+                    const dmg = ((wMeta.baseDmg || 24) + (activeWeaponSlot.level - 1) * 6) * player.damageMult * priorityBoost;
+                    const radius = (activeWeaponSlot.isFusion ? 13 : (wMeta.shotType === 'orb_shot' ? 11 : 8.5)) + Math.min(5, activeWeaponSlot.level);
+                    const pierce = wMeta.pierce || 2;
+                    const speed = activeWeaponSlot.isFusion ? 700 : 610;
+
+                    for (let i = 0; i < totalShots; i++) {
+                        const a = baseAngle + (i - (totalShots - 1) / 2) * spread;
+                        projectiles.push({
+                            x: player.x + Math.cos(a) * 16,
+                            y: player.y + Math.sin(a) * 16,
+                            vx: Math.cos(a) * speed,
+                            vy: Math.sin(a) * speed,
+                            radius,
+                            damage: dmg,
+                            pierce,
+                            life: 1.5,
+                            color,
+                            isBlade: wMeta.shotType === 'blade',
+                            explosive: Boolean(activeWeaponSlot.isFusion || wMeta.explosive),
+                            angle: a,
+                            hitEnemies: new Set()
+                        });
+                    }
+                    AudioSys.shoot();
+                }
+            }
+
+            // Aura SSJ si está activa
+            const auraLvl = getPowerLevel('aura_ssj');
+            if (auraLvl > 0) {
+                const auraR = 72 + auraLvl * 20;
+                const auraDps = (16 + auraLvl * 13) * player.damageMult;
+                for (const e of enemies) {
+                    if (Math.hypot(e.x - player.x, e.y - player.y) < auraR + e.radius) {
+                        e.hp -= auraDps * dt;
+                        e.hitFlash = 0.07;
+                    }
+                }
+            }
+
+            // Esferas orbitales si están activas
+            const orbLvl = getPowerLevel('orbitals');
+            if (orbLvl > 0) {
+                player.orbitAngle += dt * (3.0 + orbLvl * 0.35);
+                const count = Math.min(6, orbLvl + 1);
+                const orbitDist = 66;
+                const orbDmg = (24 + orbLvl * 8) * player.damageMult;
+
+                for (let i = 0; i < count; i++) {
+                    const ang = player.orbitAngle + (i * Math.PI * 2) / count;
+                    const ox = player.x + Math.cos(ang) * orbitDist;
+                    const oy = player.y + Math.sin(ang) * orbitDist;
+
+                    for (const e of enemies) {
+                        if (Math.hypot(e.x - ox, e.y - oy) < e.radius + 12) {
+                            if (!e.orbCd || e.orbCd <= 0) {
+                                damageEnemy(e, orbDmg);
+                                e.orbCd = 0.35;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Big Bang Nova si está activa
+            const novaLvl = getPowerLevel('big_bang');
+            if (novaLvl > 0) {
+                player.novaTimer -= dt;
+                if (player.novaTimer <= 0) {
+                    player.novaTimer = Math.max(1.7, 3.6 - novaLvl * 0.3);
+                    const r = 155 + novaLvl * 30;
+                    const dmg = (42 + novaLvl * 22) * player.damageMult;
+                    spawnExplosion(player.x, player.y, '#fb923c', 26);
+                    screenShake = 5;
+                    for (const e of enemies) {
+                        if (Math.hypot(e.x - player.x, e.y - player.y) <= r) {
+                            damageEnemy(e, dmg);
+                            if (!e.isBoss) {
+                                const pa = Math.atan2(e.y - player.y, e.x - player.x);
+                                e.x += Math.cos(pa) * 32;
+                                e.y += Math.sin(pa) * 32;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Actualizar proyectiles del jugador
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                const p = projectiles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.life -= dt;
+
+                if (Math.random() < 0.45) {
+                    particles.push({
+                        x: p.x, y: p.y,
+                        vx: (Math.random() - 0.5) * 30,
+                        vy: (Math.random() - 0.5) * 30,
+                        radius: p.radius * 0.55,
+                        color: p.color,
+                        life: 0.18, maxLife: 0.18
+                    });
+                }
+
+                let remove = p.life <= 0;
+                for (const e of enemies) {
+                    if (p.hitEnemies.has(e)) continue;
+                    if (Math.hypot(e.x - p.x, e.y - p.y) < e.radius + p.radius) {
+                        p.hitEnemies.add(e);
+                        damageEnemy(e, p.damage);
+                        if (p.explosive) {
+                            spawnExplosion(p.x, p.y, p.color, 10);
+                            for (const near of enemies) {
+                                if (near !== e && Math.hypot(near.x - p.x, near.y - p.y) < 75) {
+                                    damageEnemy(near, p.damage * 0.45);
+                                }
+                            }
+                        }
+                        p.pierce -= 1;
+                        if (p.pierce <= 0) {
+                            remove = true;
+                            break;
+                        }
+                    }
+                }
+                if (remove) projectiles.splice(i, 1);
+            }
+
+            // Actualizar proyectiles de jefes
+            for (let i = bossProjectiles.length - 1; i >= 0; i--) {
+                const bp = bossProjectiles[i];
+                bp.x += bp.vx * dt;
+                bp.y += bp.vy * dt;
+                bp.life -= dt;
+
+                if (Math.hypot(player.x - bp.x, player.y - bp.y) < player.radius + bp.radius) {
+                    if (player.invulnTimer <= 0) {
+                        player.hp -= bp.damage;
+                        player.invulnTimer = 0.45;
+                        screenShake = 8;
+                        AudioSys.hit();
+                        addFloatingText(player.x, player.y - 26, `-${bp.damage}`, '#f43f5e', 18);
+                        if (player.hp <= 0) {
+                            player.hp = 0;
+                            triggerGameOver();
+                            return;
+                        }
+                    }
+                    bossProjectiles.splice(i, 1);
+                    continue;
+                }
+
+                if (bp.life <= 0) bossProjectiles.splice(i, 1);
+            }
+
+            // Actualizar enemigos y jefes finales
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const e = enemies[i];
+                e.anim += dt * 8.5;
+                if (e.hitFlash > 0) e.hitFlash -= dt;
+                if (e.orbCd > 0) e.orbCd -= dt;
+
+                if (e.hp <= 0) {
+                    const defeatedBoss = e.isBoss ? { ...e } : null;
+                    killEnemy(i);
+                    if (defeatedBoss) {
+                        handleBossDefeated(defeatedBoss);
+                        return;
+                    }
+                    continue;
+                }
+
+                if (e.isBoss) {
+                    e.attackTimer -= dt;
+                    if (e.attackTimer <= 0) {
+                        e.attackTimer = e.attackCd;
+                        spawnBossAttackPattern(e);
+                    }
+
+                    if (e.dashTimer > 0) {
+                        e.dashTimer -= dt;
+                        e.x += e.vx * dt;
+                        e.y += e.vy * dt;
+                    } else {
+                        const ang = Math.atan2(player.y - e.y, player.x - e.x);
+                        e.x += Math.cos(ang) * e.speed * dt;
+                        e.y += Math.sin(ang) * e.speed * dt;
+                    }
+                } else {
+                    const ang = Math.atan2(player.y - e.y, player.x - e.x);
+                    e.x += Math.cos(ang) * e.speed * dt;
+                    e.y += Math.sin(ang) * e.speed * dt;
+
+                    for (let j = i - 1; j >= Math.max(0, i - 12); j--) {
+                        const other = enemies[j];
+                        const dx = e.x - other.x;
+                        const dy = e.y - other.y;
+                        const d = Math.hypot(dx, dy);
+                        const minSep = e.radius + other.radius;
+                        if (d > 0 && d < minSep) {
+                            const push = (minSep - d) * 0.5;
+                            e.x += (dx / d) * push;
+                            e.y += (dy / d) * push;
+                        }
+                    }
+                }
+
+                if (Math.hypot(player.x - e.x, player.y - e.y) < player.radius + e.radius - 3) {
+                    if (player.invulnTimer <= 0) {
+                        player.hp -= e.damage;
+                        player.invulnTimer = 0.45;
+                        screenShake = e.isBoss ? 10 : 7;
+                        AudioSys.hit();
+                        addFloatingText(player.x, player.y - 26, `-${e.damage}`, '#ef4444', 18);
+                        if (player.hp <= 0) {
+                            player.hp = 0;
+                            triggerGameOver();
+                            return;
+                        }
+                    }
+                }
+            }
+
+            // Gemas / Esferas de Ki
+            for (let i = gems.length - 1; i >= 0; i--) {
+                const g = gems[i];
+                const dx = player.x - g.x;
+                const dy = player.y - g.y;
+                const d = Math.hypot(dx, dy);
+
+                if (d < player.pickupRadius) {
+                    g.x += (dx / d) * 440 * dt;
+                    g.y += (dy / d) * 440 * dt;
+                }
+
+                if (d < player.radius + g.radius + 6) {
+                    player.xp += g.value;
+                    AudioSys.gem();
+                    gems.splice(i, 1);
+
+                    if (player.xp >= player.xpToNext) {
+                        player.xp -= player.xpToNext;
+                        player.level += 1;
+                        player.xpToNext = Math.floor(player.xpToNext * 1.3 + 12);
+                        saveData.zeni += 20;
+                        saveProgress();
+                        openLevelUpModal();
+                        return;
+                    }
+                }
+            }
+
+            // Partículas y textos
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.x += pt.vx * dt;
+                pt.y += pt.vy * dt;
+                pt.life -= dt;
+                if (pt.life <= 0) particles.splice(i, 1);
+            }
+
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y -= 34 * dt;
+                ft.life -= dt;
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+
+            if (screenShake > 0) screenShake = Math.max(0, screenShake - 34 * dt);
+
+            updateHUD();
+        }
+
+        function damageEnemy(enemy, amount) {
+            const val = Math.round(amount);
+            enemy.hp -= val;
+            enemy.hitFlash = 0.09;
+            addFloatingText(enemy.x, enemy.y - enemy.radius, val, enemy.isBoss ? '#fde047' : '#ffffff', enemy.isBoss ? 17 : 14);
+        }
+
+        function killEnemy(index) {
+            const e = enemies[index];
+            kills += 1;
+            const gainedZeni = e.zeniReward || 6;
+            saveData.zeni += gainedZeni;
+            saveProgress();
+
+            const col = e.isBoss ? e.color : (e.type === 'saibaman' ? '#84cc16' : '#38bdf8');
+            spawnExplosion(e.x, e.y, col, e.isBoss ? 44 : (e.type === 'celljr_elite' ? 22 : 9));
+
+            gems.push({
+                x: e.x,
+                y: e.y,
+                radius: e.isBoss ? 14 : (e.type === 'celljr_elite' ? 9 : (e.type === 'celljr' ? 6 : 5)),
+                value: e.xpValue,
+                color: e.isBoss ? '#facc15' : (e.type === 'saibaman' ? '#22d3ee' : '#facc15')
+            });
+
+            enemies.splice(index, 1);
+
+            // Verificar si se alcanzó el próximo umbral de 100 enemigos para abrir el portal
+            if (!e.isBoss && kills >= nextPortalThreshold) {
+                triggerPortalAndBoss();
+            }
+        }
+
+        function handleBossDefeated(boss) {
+            bossProjectiles = [];
+            screenShake = 14;
+            saveData.zeni += boss.zeniBurst;
+            saveProgress();
+
+            // Otorgar gran experiencia directa y soltar orbes masivos de EXP
+            player.xp += boss.xpBurst;
+            while (player.xp >= player.xpToNext) {
+                player.xp -= player.xpToNext;
+                player.level += 1;
+                player.xpToNext = Math.floor(player.xpToNext * 1.3 + 12);
+            }
+
+            for (let k = 0; k < 14; k++) {
+                const a = (k * Math.PI * 2) / 14;
+                gems.push({
+                    x: boss.x + Math.cos(a) * 36,
+                    y: boss.y + Math.sin(a) * 36,
+                    radius: 8,
+                    value: 14,
+                    color: '#38bdf8'
+                });
+            }
+
+            addFloatingText(player.x, player.y - 54, `¡${boss.bossName} DERROTADO! +${boss.xpBurst} EXP & +${boss.zeniBurst} ZENI`, '#facc15', 21);
+            updateHUD();
+            openFusionModal();
+        }
+
+        function spawnExplosion(x, y, color, count) {
+            for (let i = 0; i < count; i++) {
+                const a = Math.random() * Math.PI * 2;
+                const spd = 45 + Math.random() * 165;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(a) * spd,
+                    vy: Math.sin(a) * spd,
+                    radius: 2 + Math.random() * 4,
+                    color,
+                    life: 0.35 + Math.random() * 0.25,
+                    maxLife: 0.6
+                });
+            }
+        }
+
+        function addFloatingText(x, y, text, color, size = 15) {
+            floatingTexts.push({ x, y, text, color, size, life: 0.72 });
+        }
+
+        // ============================================================================
+        // MODAL DE SUBIDA DE NIVEL Y GAME OVER
+        // ============================================================================
+        function openLevelUpModal() {
+            gameState = 'LEVELUP';
+            AudioSys.levelUp();
+            updateHUD();
+
+            document.getElementById('modalNewLevel').textContent = player.level;
+            const container = document.getElementById('upgradeCardsContainer');
+            container.innerHTML = '';
+
+            const pool = [...LEVELUP_CHOICES].sort(() => 0.5 - Math.random()).slice(0, 3);
+            pool.forEach(item => {
+                const existing = player.powerSlots.find(s => s.id === item.powerId && !s.isFusion);
+                const nextLvl = existing ? existing.level + 1 : 1;
+
+                const card = document.createElement('div');
+                card.className = `upgrade-card cursor-pointer rounded-2xl border-2 ${item.border} p-4 sm:p-5 flex flex-col justify-between shadow-xl`;
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-3xl">${item.icon}</span>
+                            <span class="px-2.5 py-0.5 rounded bg-slate-800 text-[10px] font-extrabold tracking-widest text-yellow-300 border border-slate-600">
+                                ${existing ? `SUBIR A NV.${nextLvl}` : 'NUEVO PODER'}
+                            </span>
+                        </div>
+                        <h3 class="text-lg font-extrabold text-white mb-1">${item.title}</h3>
+                        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${item.desc}</p>
+                    </div>
+                    <div class="mt-4 pt-2.5 border-t border-slate-800 text-center text-xs font-extrabold text-yellow-400 uppercase tracking-wider">
+                        Añadir a mi Arsenal
+                    </div>
+                `;
+                card.onclick = () => {
+                    item.onPick(player);
+                    addOrUpgradePower(item.powerId);
+                    document.getElementById('levelUpModal').classList.add('hidden');
+                    updateHUD();
+                    gameState = 'PLAYING';
+                    lastTime = performance.now();
+                    requestAnimationFrame(gameLoop);
+                };
+                container.appendChild(card);
+            });
+
+            document.getElementById('levelUpModal').classList.remove('hidden');
+        }
+
+        function triggerGameOver() {
+            gameState = 'GAMEOVER';
+            saveProgress();
+            updateHUD();
+            document.getElementById('statTime').textContent = formatTime(elapsedTime);
+            document.getElementById('statWave').textContent = wave;
+            document.getElementById('statKills').textContent = kills;
+            document.getElementById('statLevel').textContent = player.level;
+            document.getElementById('gameOverModal').classList.remove('hidden');
+        }
+
+        function formatTime(sec) {
+            const m = Math.floor(sec / 60).toString().padStart(2, '0');
+            const s = Math.floor(sec % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function updateHUD() {
+            if (!player) return;
+            document.getElementById('xpBar').style.width = `${Math.min(100, (player.xp / player.xpToNext) * 100)}%`;
+            document.getElementById('hudLevel').textContent = player.level;
+            document.getElementById('hudForm').textContent = player.form;
+
+            document.getElementById('hpBar').style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+            document.getElementById('hudHpText').textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+
+            document.getElementById('hudTimer').textContent = formatTime(elapsedTime);
+            document.getElementById('hudWave').textContent = wave;
+            document.getElementById('hudKills').textContent = kills;
+            document.getElementById('hudZeni').textContent = saveData.zeni;
+
+            const prevThreshold = nextPortalThreshold - 100;
+            const currentInCycle = Math.max(0, kills - prevThreshold);
+            const pct = Math.min(100, (currentInCycle / 100) * 100);
+            document.getElementById('hudPortalProgress').textContent = `${kills}/${nextPortalThreshold}`;
+            document.getElementById('portalProgressBar').style.width = `${pct}%`;
+
+            const activeBoss = enemies.find(e => e.isBoss);
+            const bossBar = document.getElementById('bossHudBar');
+            if (activeBoss) {
+                bossBar.classList.remove('hidden');
+                document.getElementById('bossNameText').textContent = activeBoss.bossName;
+                document.getElementById('bossNameText').style.color = activeBoss.color;
+                document.getElementById('bossTitleText').textContent = activeBoss.bossTitle;
+                document.getElementById('bossHpText').textContent = `${Math.max(0, Math.ceil(activeBoss.hp))} / ${activeBoss.maxHp}`;
+                document.getElementById('bossHpBar').style.width = `${Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 100)}%`;
+            } else {
+                bossBar.classList.add('hidden');
+            }
+        }
+
+        // ============================================================================
+        // ESCENARIO ICÓNICO DE DRAGON BALL: ISLA DE KAME HOUSE & ARENA COSTERA
+        // ============================================================================
+        function drawDragonBallWorld() {
+            ctx.fillStyle = '#0c4a6e';
+            ctx.fillRect(player.x - canvas.width, player.y - canvas.height, canvas.width * 2, canvas.height * 2);
+
+            ctx.strokeStyle = 'rgba(125, 211, 252, 0.14)';
+            ctx.lineWidth = 2;
+            const waveStep = 140;
+            const startX = Math.floor((player.x - canvas.width * 0.7) / waveStep) * waveStep;
+            const endX = player.x + canvas.width * 0.7;
+            const startY = Math.floor((player.y - canvas.height * 0.7) / waveStep) * waveStep;
+            const endY = player.y + canvas.height * 0.7;
+
+            for (let x = startX; x < endX; x += waveStep) {
+                for (let y = startY; y < endY; y += waveStep) {
+                    const offset = Math.sin(elapsedTime * 2 + x * 0.01 + y * 0.01) * 8;
+                    ctx.beginPath();
+                    ctx.arc(x + offset, y, 28, 0.15 * Math.PI, 0.85 * Math.PI);
+                    ctx.stroke();
+                }
+            }
+
+            const islandRadius = 720;
+
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(0, 0, islandRadius, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#86efac';
+            ctx.beginPath();
+            ctx.arc(0, 0, islandRadius * 0.78, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#cbd5e1';
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.arc(0, 0, 175, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(71, 85, 105, 0.35)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, 120, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.save();
+            ctx.translate(0, -255);
+            ctx.fillStyle = 'rgba(0,0,0,0.22)';
+            ctx.fillRect(-58, 12, 126, 56);
+            ctx.fillStyle = '#f472b6';
+            ctx.strokeStyle = '#831843';
+            ctx.lineWidth = 3;
+            ctx.fillRect(-54, -36, 108, 76);
+            ctx.strokeRect(-54, -36, 108, 76);
+            ctx.fillStyle = '#2563eb';
+            ctx.fillRect(-62, -46, 124, 14);
+            ctx.strokeRect(-62, -46, 124, 14);
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(-10, 8, 20, 32);
+            ctx.fillStyle = '#bae6fd';
+            ctx.fillRect(-38, -18, 18, 18);
+            ctx.fillRect(20, -18, 18, 18);
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(-36, -62, 72, 14);
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 9px Rajdhani, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('KAME HOUSE', 0, -52);
+            ctx.restore();
+
+            const palms = [
+                { x: -340, y: -160 },
+                { x: 350, y: -150 },
+                { x: -310, y: 240 },
+                { x: 330, y: 250 },
+                { x: 0, y: 380 }
+            ];
+            for (const pm of palms) {
+                ctx.save();
+                ctx.translate(pm.x, pm.y);
+                ctx.strokeStyle = '#78350f';
+                ctx.lineWidth = 9;
+                ctx.beginPath();
+                ctx.moveTo(0, 14);
+                ctx.quadraticCurveTo(8, -12, 4, -34);
+                ctx.stroke();
+
+                ctx.fillStyle = '#16a34a';
+                for (let k = 0; k < 5; k++) {
+                    const a = (k * Math.PI * 2) / 5 + Math.sin(elapsedTime * 1.5 + pm.x) * 0.05;
+                    ctx.beginPath();
+                    ctx.ellipse(4 + Math.cos(a) * 18, -34 + Math.sin(a) * 12, 18, 6, a, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+        }
+
+        // ============================================================================
+        // RENDERIZADO DE PORTAL DIMENSIONAL Y JEFES / ENEMIGOS
+        // ============================================================================
+        function drawPortal() {
+            if (!activePortal) return;
+            ctx.save();
+            ctx.translate(activePortal.x, activePortal.y);
+            ctx.rotate(elapsedTime * 2.4);
+
+            const grad = ctx.createRadialGradient(0, 0, 6, 0, 0, activePortal.radius + 14);
+            grad.addColorStop(0, '#0f172a');
+            grad.addColorStop(0.65, activePortal.color);
+            grad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(0, 0, activePortal.radius + 14, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#f8fafc';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([10, 7]);
+            ctx.beginPath();
+            ctx.arc(0, 0, activePortal.radius, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawEnemy(e) {
+            ctx.save();
+            ctx.translate(e.x, e.y);
+
+            ctx.fillStyle = 'rgba(0,0,0,0.42)';
+            ctx.beginPath();
+            ctx.ellipse(0, e.radius + 2, e.radius * 0.9, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            const bob = Math.sin(e.anim) * 2.2;
+            const flash = e.hitFlash > 0;
+
+            if (e.isBoss) {
+                const r = e.radius;
+                // Halo/aura del jefe
+                const aura = ctx.createRadialGradient(0, bob, r * 0.4, 0, bob, r * 1.45);
+                aura.addColorStop(0, `${e.color}55`);
+                aura.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = aura;
+                ctx.beginPath();
+                ctx.arc(0, bob, r * 1.45, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (e.bossKey === 'freezer') {
+                    // Freezer: torso blanco/morado, hombreras y cuernos
+                    ctx.fillStyle = flash ? '#ffffff' : '#f8fafc';
+                    ctx.beginPath();
+                    ctx.arc(0, bob, r * 0.88, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = flash ? '#ffffff' : '#c026d3';
+                    ctx.beginPath();
+                    ctx.arc(0, -r * 0.25 + bob, r * 0.62, Math.PI, 0);
+                    ctx.fill();
+                    // Cuernos
+                    ctx.fillStyle = '#e2e8f0';
+                    ctx.beginPath();
+                    ctx.moveTo(-r * 0.65, -r * 0.35 + bob);
+                    ctx.lineTo(-r * 1.15, -r * 0.85 + bob);
+                    ctx.lineTo(-r * 0.35, -r * 0.65 + bob);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.moveTo(r * 0.65, -r * 0.35 + bob);
+                    ctx.lineTo(r * 1.15, -r * 0.85 + bob);
+                    ctx.lineTo(r * 0.35, -r * 0.65 + bob);
+                    ctx.closePath();
+                    ctx.fill();
+                } else if (e.bossKey === 'cell') {
+                    // Cell Perfecto: cuerpo verde/negro y corona
+                    ctx.fillStyle = flash ? '#ffffff' : '#22c55e';
+                    ctx.beginPath();
+                    ctx.arc(0, bob, r * 0.92, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = flash ? '#ffffff' : '#6366f1';
+                    ctx.beginPath();
+                    ctx.moveTo(-r * 0.5, -r * 0.7 + bob);
+                    ctx.lineTo(-r * 0.8, -r * 1.35 + bob);
+                    ctx.lineTo(0, -r * 0.95 + bob);
+                    ctx.lineTo(r * 0.8, -r * 1.35 + bob);
+                    ctx.lineTo(r * 0.5, -r * 0.7 + bob);
+                    ctx.closePath();
+                    ctx.fill();
+                } else if (e.bossKey === 'cell_max') {
+                    // Cell Max: coloso rojo/oscuro imponente
+                    ctx.fillStyle = flash ? '#ffffff' : '#991b1b';
+                    ctx.beginPath();
+                    ctx.arc(0, bob, r, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#f87171';
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+                } else if (e.bossKey === 'jiren') {
+                    // Jiren: uniforme rojo/negro de orgullo y aura ardiente
+                    ctx.fillStyle = flash ? '#ffffff' : '#cbd5e1';
+                    ctx.beginPath();
+                    ctx.arc(0, bob, r * 0.92, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = flash ? '#ffffff' : '#dc2626';
+                    ctx.beginPath();
+                    ctx.arc(0, r * 0.25 + bob, r * 0.78, 0, Math.PI);
+                    ctx.fill();
+                }
+
+                // Ojos intensos del jefe
+                ctx.fillStyle = '#ef4444';
+                ctx.beginPath();
+                ctx.ellipse(-r * 0.32, -2 + bob, 4.5, 2.8, 0.2, 0, Math.PI * 2);
+                ctx.ellipse(r * 0.32, -2 + bob, 4.5, 2.8, -0.2, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+                return;
+            }
+
+            if (e.type === 'saibaman') {
+                ctx.fillStyle = flash ? '#ffffff' : '#65a30d';
+                ctx.beginPath();
+                ctx.ellipse(0, bob, e.radius * 0.92, e.radius * 1.05, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (!flash) {
+                    ctx.strokeStyle = '#365314';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(-7, -9 + bob);
+                    ctx.quadraticCurveTo(-3, -4 + bob, -1, 0 + bob);
+                    ctx.moveTo(7, -9 + bob);
+                    ctx.quadraticCurveTo(3, -4 + bob, 1, 0 + bob);
+                    ctx.stroke();
+                }
+
+                ctx.fillStyle = '#ef4444';
+                ctx.beginPath();
+                ctx.ellipse(-5, -2 + bob, 3.2, 2, -0.2, 0, Math.PI * 2);
+                ctx.ellipse(5, -2 + bob, 3.2, 2, 0.2, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                const r = e.radius;
+                const wingFlap = Math.sin(e.anim * 2.2) * 0.35;
+
+                if (!flash) {
+                    ctx.fillStyle = 'rgba(186, 230, 253, 0.75)';
+                    ctx.save();
+                    ctx.translate(-r * 0.8, bob);
+                    ctx.rotate(-0.4 + wingFlap);
+                    ctx.beginPath();
+                    ctx.ellipse(-6, -4, 9, 4.5, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+
+                    ctx.save();
+                    ctx.translate(r * 0.8, bob);
+                    ctx.rotate(0.4 - wingFlap);
+                    ctx.beginPath();
+                    ctx.ellipse(6, -4, 9, 4.5, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                ctx.fillStyle = flash ? '#ffffff' : (e.type === 'celljr_elite' ? '#0284c7' : '#38bdf8');
+                ctx.beginPath();
+                ctx.arc(0, bob, r, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (!flash) {
+                    ctx.fillStyle = '#1e3a8a';
+                    ctx.beginPath();
+                    ctx.moveTo(-r * 0.65, -r * 0.5 + bob);
+                    ctx.lineTo(-r * 0.95, -r * 1.25 + bob);
+                    ctx.lineTo(-r * 0.2, -r * 0.85 + bob);
+                    ctx.lineTo(0, -r * 1.15 + bob);
+                    ctx.lineTo(r * 0.2, -r * 0.85 + bob);
+                    ctx.lineTo(r * 0.95, -r * 1.25 + bob);
+                    ctx.lineTo(r * 0.65, -r * 0.5 + bob);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                ctx.fillStyle = '#f43f5e';
+                ctx.beginPath();
+                ctx.ellipse(-r * 0.35, -1 + bob, r * 0.22, 2.2, 0.15, 0, Math.PI * 2);
+                ctx.ellipse(r * 0.35, -1 + bob, r * 0.22, 2.2, -0.15, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (e.hp < e.maxHp) {
+                    const bw = r * 1.8;
+                    ctx.fillStyle = '#0f172a';
+                    ctx.fillRect(-bw / 2, -r - 11, bw, 4);
+                    ctx.fillStyle = '#f43f5e';
+                    ctx.fillRect(-bw / 2, -r - 11, bw * Math.max(0, e.hp / e.maxHp), 4);
+                }
+            }
+
+            ctx.restore();
+        }
+
+        // ============================================================================
+        // RENDERIZADO PRINCIPAL
+        // ============================================================================
+        function render() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (!player) {
+                renderPreviewsInDOM();
+                return;
+            }
+
+            ctx.save();
+            const sx = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
+            const sy = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
+            ctx.translate(canvas.width / 2 - player.x + sx, canvas.height / 2 - player.y + sy);
+
+            drawDragonBallWorld();
+            drawPortal();
+
+            const auraLvl = getPowerLevel('aura_ssj');
+            if (auraLvl > 0) {
+                const auraR = 72 + auraLvl * 20;
+                const isBlue = player.form === 'SSJ BLUE';
+                const rgb = isBlue ? '56, 189, 248' : '250, 204, 21';
+                const grad = ctx.createRadialGradient(player.x, player.y, 12, player.x, player.y, auraR);
+                grad.addColorStop(0, `rgba(${rgb}, 0.24)`);
+                grad.addColorStop(0.75, `rgba(${rgb}, 0.08)`);
+                grad.addColorStop(1, `rgba(${rgb}, 0)`);
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(player.x, player.y, auraR, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = `rgba(${rgb}, 0.45)`;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            for (const g of gems) {
+                ctx.save();
+                ctx.shadowColor = g.color;
+                ctx.shadowBlur = 10;
+                ctx.fillStyle = g.color;
+                ctx.beginPath();
+                ctx.arc(g.x, g.y, g.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            for (const e of enemies) {
+                drawEnemy(e);
+            }
+
+            drawAnimeCharacter(ctx, player.x, player.y, {
+                id: player.id,
+                scale: 1.05,
+                facing: player.facing,
+                walkPhase: player.walkAnim,
+                form: player.form,
+                time: elapsedTime,
+                invuln: player.invulnTimer
+            });
+
+            const orbLvl = getPowerLevel('orbitals');
+            if (orbLvl > 0) {
+                const count = Math.min(6, orbLvl + 1);
+                const orbitDist = 66;
+                for (let i = 0; i < count; i++) {
+                    const ang = player.orbitAngle + (i * Math.PI * 2) / count;
+                    const ox = player.x + Math.cos(ang) * orbitDist;
+                    const oy = player.y + Math.sin(ang) * orbitDist;
+
+                    ctx.save();
+                    ctx.shadowColor = '#38bdf8';
+                    ctx.shadowBlur = 14;
+                    ctx.fillStyle = '#e0f2fe';
+                    ctx.beginPath();
+                    ctx.arc(ox, oy, 9.5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#0284c7';
+                    ctx.lineWidth = 2.5;
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            }
+
+            for (const p of projectiles) {
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.angle || 0);
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = p.explosive ? 18 : 14;
+                if (p.isBlade) {
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, p.radius * 1.45, p.radius * 0.55, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = p.color;
+                    ctx.lineWidth = 3.5;
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            for (const bp of bossProjectiles) {
+                ctx.save();
+                ctx.shadowColor = bp.color;
+                ctx.shadowBlur = 14;
+                ctx.fillStyle = bp.color;
+                ctx.beginPath();
+                ctx.arc(bp.x, bp.y, bp.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            for (const pt of particles) {
+                ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            for (const ft of floatingTexts) {
+                ctx.font = `800 ${ft.size}px 'Rajdhani', sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#000000';
+                ctx.fillText(ft.text, ft.x + 1.5, ft.y + 1.5);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+            }
+
+            ctx.restore();
+        }
+
+        // ============================================================================
+        // BUCLE PRINCIPAL E INICIALIZACIÓN DE MENÚ
+        // ============================================================================
+        function gameLoop(timestamp) {
+            if (gameState !== 'PLAYING') return;
+
+            const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+            lastTime = timestamp;
+
+            update(dt);
+            render();
+
+            if (gameState === 'PLAYING') {
+                requestAnimationFrame(gameLoop);
+            }
+        }
+
+        function menuPreviewLoop() {
+            if (gameState === 'MENU' || !document.getElementById('shopModal').classList.contains('hidden')) {
+                renderPreviewsInDOM();
+            }
+            requestAnimationFrame(menuPreviewLoop);
+        }
+
+        refreshZeniDisplays();
+        renderUnlockedCharactersGrid();
+        menuPreviewLoop();
+    </script>
+</body>
+</html>
