@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Naruto Shinobi Storm - Prototype</title>
+<style>
+:root{--gold:#ffd34e;--red:#ff5252;--blue:#49c8ff}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d18;color:#fff;font-family:Arial,Helvetica,sans-serif;touch-action:none}
+#game{position:absolute;inset:0}canvas{display:block}
+#hud{position:absolute;inset:0;pointer-events:none;padding:14px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.panel{width:min(38vw,360px);background:linear-gradient(135deg,#111b2ddd,#080d18dd);border:1px solid #ffffff38;border-radius:12px;padding:10px;box-shadow:0 8px 25px #0008}
+.name{font-weight:900;letter-spacing:1px;font-size:clamp(12px,2vw,17px);text-shadow:0 2px 5px #000}
+.track{height:13px;background:#222b39;border:1px solid #ffffff33;border-radius:20px;overflow:hidden;margin-top:6px}
+.fill{height:100%;width:100%;transition:width .18s}
+#phealth{background:linear-gradient(90deg,#1edb77,#a5ff68)}#ehealth{background:linear-gradient(90deg,#ff9d39,#ff3d56)}
+.chakra{height:7px;background:#182a48;border-radius:10px;margin-top:5px;overflow:hidden}.chakra>div{height:100%;width:100%;background:linear-gradient(90deg,#16b9ff,#8b6cff)}
+#center{position:absolute;top:14px;left:50%;transform:translateX(-50%);font-weight:1000;font-size:clamp(18px,3vw,28px);letter-spacing:3px;color:var(--gold);text-shadow:0 3px 8px #000;text-align:center}
+#timer{font-size:clamp(19px,3vw,28px);margin-top:4px}
+#hint{position:absolute;left:50%;top:100px;transform:translateX(-50%);font-size:12px;color:#e8efff;background:#07101dcc;border:1px solid #ffffff25;padding:7px 12px;border-radius:30px;white-space:nowrap}
+#message{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);font-size:clamp(24px,6vw,56px);font-weight:1000;text-align:center;color:#fff;text-shadow:0 4px 18px #000;display:none}
+#controls{position:absolute;inset:auto 0 15px;display:flex;justify-content:space-between;align-items:end;padding:0 18px;pointer-events:none}
+#stick{width:130px;height:130px;border-radius:50%;background:#dceeff18;border:2px solid #ffffff55;position:relative;pointer-events:auto;touch-action:none}
+#nub{position:absolute;width:54px;height:54px;border-radius:50%;background:#dceeff66;border:2px solid #fff9;left:36px;top:36px}
+.buttons{display:grid;grid-template-columns:repeat(2,68px);gap:10px;pointer-events:auto}
+.action{width:68px;height:68px;border-radius:50%;border:2px solid #ffffffaa;color:#fff;font-weight:900;background:linear-gradient(145deg,#263d65dd,#111a30dd);box-shadow:0 5px 15px #0008;touch-action:none}
+.action:active{transform:scale(.94);background:#37669b}
+#attack{background:linear-gradient(145deg,#e34d43,#84251f)}#special{background:linear-gradient(145deg,#267fe8,#183a88)}
+#restart{position:absolute;left:50%;top:58%;transform:translateX(-50%);pointer-events:auto;border:0;border-radius:25px;padding:12px 24px;background:var(--gold);font-weight:900;display:none}
+#footer{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:10px;color:#dbe8ff99;white-space:nowrap}
+@media (min-width:800px){#controls{display:none}#hint{top:auto;bottom:18px}#footer{bottom:6px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+ <div class="top">
+  <div class="panel"><div class="name">NARUTO · MODO SABIO</div><div class="track"><div id="phealth" class="fill"></div></div><div class="chakra"><div id="pchakra"></div></div></div>
+  <div class="panel" style="text-align:right"><div class="name">SASUKE · RINNEGAN</div><div class="track"><div id="ehealth" class="fill"></div></div><div class="chakra"><div style="width:100%"></div></div></div>
+ </div>
+ <div id="center">SHINOBI STORM<div id="timer">99</div></div>
+ <div id="hint">WASD / FLECHAS: mover · J: atacar · K: jutsu · ESPACIO: esquivar</div>
+ <div id="message"></div><button id="restart">VOLVER A JUGAR</button>
+ <div id="controls"><div id="stick"><div id="nub"></div></div><div class="buttons"><button class="action" id="attack">GOLPE</button><button class="action" id="special">JUTSU</button><button class="action" id="dash">DASH</button><button class="action" id="guard">DEFENSA</button></div></div>
+ <div id="footer">PROTOTIPO FAN · Controles táctiles y teclado · Los personajes y escenarios son representaciones originales</div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=>{
+const root=document.getElementById('game');
+if(!window.THREE){root.innerHTML='<div style="padding:30px">No se pudo cargar el motor 3D. Revisá tu conexión a internet y recargá.</div>';return;}
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x8db9d2);scene.fog=new THREE.Fog(0x8db9d2,22,55);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,100);camera.position.set(0,8,15);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdff4ff,0x59606c,2));
+const sun=new THREE.DirectionalLight(0xfff0d4,2.5);sun.position.set(-5,12,8);sun.castShadow=true;scene.add(sun);
+const ground=new THREE.Mesh(new THREE.CylinderGeometry(12,12,.5,64),new THREE.MeshStandardMaterial({color:0x777d83,roughness:.92}));ground.position.y=-.35;ground.receiveShadow=true;scene.add(ground);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(10.8,.08,8,100),new THREE.MeshStandardMaterial({color:0xe5c77a,metalness:.4}));ring.rotation.x=Math.PI/2;ring.position.y=-.07;scene.add(ring);
+for(let i=0;i<18;i++){let a=i/18*Math.PI*2;let rock=new THREE.Mesh(new THREE.ConeGeometry(.5+Math.random()*.5,1+Math.random()*2,5),new THREE.MeshStandardMaterial({color:0x68747d}));rock.position.set(Math.cos(a)*13,.2,Math.sin(a)*13);rock.rotation.z=(Math.random()-.5)*.4;scene.add(rock)}
+// simple distant village silhouettes
+for(let i=0;i<12;i++){let b=new THREE.Mesh(new THREE.BoxGeometry(1.5+Math.random()*2,2+Math.random()*5,1.5),new THREE.MeshStandardMaterial({color:i%2?0x647f91:0x8297a0}));b.position.set((i-6)*3,-1,-20-Math.random()*4);scene.add(b)}
+function mat(color,rough=.7,metal=0){return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal})}
+function ninja(name,colors){
+ const g=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.8,5,10),mat(colors.body));body.position.y=1.35;body.castShadow=true;g.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.36,16,12),mat(0xffc89f));head.position.y=2.25;head.castShadow=true;g.add(head);
+ const hair=new THREE.Mesh(new THREE.SphereGeometry(.39,12,8),mat(colors.hair));hair.scale.set(1.05,.7,1);hair.position.set(0,2.48,0);g.add(hair);
+ for(let i=0;i<5;i++){let spike=new THREE.Mesh(new THREE.ConeGeometry(.14,.5,5),mat(colors.hair));spike.position.set((i-2)*.16,2.72+(i%2)*.12,.02);spike.rotation.z=(i-2)*-.25;g.add(spike)}
+ const band=new THREE.Mesh(new THREE.BoxGeometry(.65,.13,.12),mat(colors.band,.4,.5));band.position.set(0,2.38,.31);g.add(band);
+ const legs=[];for(let s of [-1,1]){let leg=new THREE.Mesh(new THREE.CapsuleGeometry(.17,.58,4,8),mat(colors.legs));leg.position.set(s*.23,.52,0);leg.castShadow=true;g.add(leg);legs.push(leg)}
+ const arms=[];for(let s of [-1,1]){let arm=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.55,4,8),mat(colors.body));arm.position.set(s*.52,1.45,0);arm.rotation.z=s*.25;g.add(arm);arms.push(arm)}
+ const aura=new THREE.Mesh(new THREE.SphereGeometry(1.25,20,16),new THREE.MeshBasicMaterial({color:colors.aura,transparent:true,opacity:0,wireframe:true}));aura.position.y=1.35;g.add(aura);
+ scene.add(g);return {g,body,head,legs,arms,aura,name,hp:100,chakra:100,attack:0,stun:0,guard:false};
+}
+const player=ninja('Naruto',{body:0xe56b24,hair:0xffd02e,band:0x343c4c,legs:0x244d87,aura:0xffa52c});
+const enemy=ninja('Sasuke',{body:0x343b54,hair:0x171b28,band:0x697b9c,legs:0x262b3b,aura:0x55aaff});
+player.g.position.set(-3,0,0);enemy.g.position.set(3,0,-1);
+const keys={};let joy={x:0,y:0},time=99,ended=false,shake=0,projectiles=[];
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function bind(id,fn){let el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();fn()})}
+function attack(p,target){if(ended||p.attack>0||p.stun>0)return;p.attack=.42;p.arms[0].rotation.z=-.9;p.arms[1].rotation.z=.9;if(p===player&&dist(p,target)<2.5){hit(target,8)}}
+function hit(t,n){if(t.guard)n*=.25;t.hp=Math.max(0,t.hp-n);t.stun=.18;shake=.16;updateHud();if(t.hp<=0)finish(t===enemy?'¡VICTORIA!':'DERROTA')}
+function special(p,target){if(ended||p.chakra<30||p.attack>0)return;p.chakra-=30;p.attack=.7;p.aura.material.opacity=.45;const dir=new THREE.Vector3().subVectors(target.g.position,p.g.position).normalize();const orb=new THREE.Mesh(new THREE.SphereGeometry(.34,16,12),new THREE.MeshBasicMaterial({color:p===player?0x38baff:0x9b5dff}));orb.position.copy(p.g.position).add(new THREE.Vector3(0,1.5,0)).addScaledVector(dir,.8);scene.add(orb);projectiles.push({mesh:orb,dir,owner:p,life:2});updateHud()}
+function dist(a,b){return a.g.position.distanceTo(b.g.position)}
+function dash(p){if(ended)return;let dir=new THREE.Vector3(p===player?joy.x:0,0,p===player?-joy.y:0);if(p===player&&dir.length()<.1){dir.subVectors(p.g.position,enemy.g.position)}dir.y=0;dir.normalize();p.g.position.addScaledVector(dir,1.5);p.stun=.08}
+bind('attack',()=>attack(player,enemy));bind('special',()=>special(player,enemy));bind('dash',()=>dash(player));bind('guard',()=>{player.guard=true;setTimeout(()=>player.guard=false,500)});
+const stick=document.getElementById('stick'),nub=document.getElementById('nub');let active=false;
+stick.addEventListener('pointerdown',e=>{active=true;stick.setPointerCapture(e.pointerId);moveJoy(e)});stick.addEventListener('pointermove',e=>{if(active)moveJoy(e)});stick.addEventListener('pointerup',()=>{active=false;joy={x:0,y:0};nub.style.left='36px';nub.style.top='36px'});stick.addEventListener('pointercancel',()=>{active=false;joy={x:0,y:0};nub.style.left='36px';nub.style.top='36px'});
+function moveJoy(e){let r=stick.getBoundingClientRect(),x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2),len=Math.hypot(x,y),m=Math.min(1,len/43);joy={x:x/(len||1)*m,y:y/(len||1)*m};nub.style.left=(36+joy.x*35)+'px';nub.style.top=(36+joy.y*35)+'px'}
+function updateHud(){document.getElementById('phealth').style.width=player.hp+'%';document.getElementById('ehealth').style.width=enemy.hp+'%';document.getElementById('pchakra').style.width=player.chakra+'%'}
+function finish(msg){ended=true;document.getElementById('message').textContent=msg;document.getElementById('message').style.display='block';document.getElementById('restart').style.display='block'}
+document.getElementById('restart').onclick=()=>location.reload();
+function update(dt){
+ if(ended)return;
+ player.attack=Math.max(0,player.attack-dt);enemy.attack=Math.max(0,enemy.attack-dt);player.stun=Math.max(0,player.stun-dt);enemy.stun=Math.max(0,enemy.stun-dt);
+ player.aura.material.opacity=Math.max(0,player.aura.material.opacity-dt*1.5);enemy.aura.material.opacity=Math.max(0,enemy.aura.material.opacity-dt*1.5);
+ player.arms.forEach(a=>{if(player.attack===0)a.rotation.z*=.8});enemy.arms.forEach(a=>{if(enemy.attack===0)a.rotation.z*=.8});
+ let mx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x;
+ let mz=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+joy.y;
+ if(player.stun===0){let v=new THREE.Vector3(mx,0,mz);if(v.length()>1)v.normalize();player.g.position.addScaledVector(v,dt*5);if(v.length()>.05)player.g.rotation.y=Math.atan2(v.x,v.z)}
+ player.g.position.x=THREE.MathUtils.clamp(player.g.position.x,-9,9);player.g.position.z=THREE.MathUtils.clamp(player.g.position.z,-8,8);
+ if(keys.j){attack(player,enemy);keys.j=false}if(keys.k){special(player,enemy);keys.k=false}if(keys[' ']){dash(player);keys[' ']=false}
+ // Sasuke CPU
+ let d=dist(enemy,player);if(enemy.stun===0){if(d>2.0){let v=new THREE.Vector3().subVectors(player.g.position,enemy.g.position).normalize();enemy.g.position.addScaledVector(v,dt*2.1);enemy.g.rotation.y=Math.atan2(-v.x,-v.z)}else if(Math.random()<dt*.8)attack(enemy,player);if(enemy.chakra<100)enemy.chakra=Math.min(100,enemy.chakra+dt*4);if(d>4&&d<8&&Math.random()<dt*.16)special(enemy,player)}
+ player.g.position.y=Math.sin(performance.now()*.006)*.035;enemy.g.position.y=Math.sin(performance.now()*.006+1)*.035;
+ for(const p of projectiles){p.mesh.position.addScaledVector(p.dir,dt*10);p.life-=dt;if(p.life<=0){scene.remove(p.mesh);continue}let target=p.owner===player?enemy:player;if(p.mesh.position.distanceTo(target.g.position.clone().add(new THREE.Vector3(0,1,0)))<.8){hit(target,22);p.life=0;scene.remove(p.mesh)}}
+ projectiles=projectiles.filter(p=>p.life>0);
+ camera.position.x+=(player.g.position.x*.18-camera.position.x)*dt*2;camera.position.z+=(15-camera.position.z)*dt*2;camera.lookAt(0,1,0);
+ if(shake>0){camera.position.x+=(Math.random()-.5)*shake;shake-=dt}
+}
+let last=performance.now(),elapsed=0;
+function loop(now){requestAnimationFrame(loop);let dt=Math.min((now-last)/1000,.04);last=now;elapsed+=dt;if(!ended){time=Math.max(0,99-Math.floor(elapsed));document.getElementById('timer').textContent=time;if(time===0)finish(player.hp>=enemy.hp?'¡VICTORIA POR TIEMPO!':'¡SE ACABÓ EL TIEMPO!');update(dt)}renderer.render(scene,camera)}
+requestAnimationFrame(loop);updateHud();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+})();
+</script>
+</body>
+</html>
