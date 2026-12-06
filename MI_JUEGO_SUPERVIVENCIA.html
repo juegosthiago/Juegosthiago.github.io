@@ -1,0 +1,2091 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>TIERRAS SALVAJES - Supervivencia 2D</title>
+<style>
+  :root {
+    --bg-dark: #0f1419;
+    --panel-bg: rgba(18, 25, 32, 0.92);
+    --panel-border: #3a4a58;
+    --accent: #e69d35;
+    --accent-hover: #ffba52;
+    --hp-color: #e74c3c;
+    --hunger-color: #e67e22;
+    --stamina-color: #2ecc71;
+    --text-main: #f0f4f8;
+    --text-muted: #9fb3c8;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  body, html {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: var(--bg-dark);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    color: var(--text-main);
+  }
+  #gameCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: #1a261d;
+  }
+  /* OVERLAYS & MENUS */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at center, rgba(16, 24, 32, 0.88), rgba(8, 12, 16, 0.98));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 20px;
+    overflow-y: auto;
+  }
+  .hidden {
+    display: none !important;
+  }
+  .menu-card {
+    background: var(--panel-bg);
+    border: 2px solid var(--panel-border);
+    border-radius: 16px;
+    padding: 28px;
+    max-width: 860px;
+    width: 100%;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.75);
+    text-align: center;
+  }
+  h1.game-title {
+    font-size: clamp(2rem, 5vw, 3.4rem);
+    font-weight: 900;
+    letter-spacing: 2px;
+    color: var(--accent);
+    text-shadow: 0 4px 18px rgba(230, 157, 53, 0.45);
+    margin-bottom: 6px;
+  }
+  .subtitle {
+    color: var(--text-muted);
+    font-size: 1rem;
+    margin-bottom: 24px;
+  }
+  /* CHARACTER SELECTION */
+  .char-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .char-card {
+    background: rgba(255,255,255,0.04);
+    border: 2px solid #2c3a47;
+    border-radius: 12px;
+    padding: 16px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-align: left;
+    position: relative;
+  }
+  .char-card:hover {
+    transform: translateY(-3px);
+    border-color: #5c758c;
+  }
+  .char-card.selected {
+    border-color: var(--accent);
+    background: rgba(230, 157, 53, 0.14);
+    box-shadow: 0 0 20px rgba(230, 157, 53, 0.25);
+  }
+  .char-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .char-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    border: 2px solid rgba(255,255,255,0.3);
+  }
+  .char-name {
+    font-weight: 800;
+    font-size: 1.15rem;
+  }
+  .char-role {
+    font-size: 0.8rem;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .char-stats {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.45;
+  }
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: center;
+  }
+  button.btn {
+    background: var(--accent);
+    color: #111;
+    border: none;
+    border-radius: 10px;
+    padding: 13px 26px;
+    font-size: 1.05rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.15s;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.4);
+  }
+  button.btn:hover {
+    background: var(--accent-hover);
+    transform: scale(1.03);
+  }
+  button.btn:active {
+    transform: scale(0.98);
+  }
+  button.btn-secondary {
+    background: #273542;
+    color: var(--text-main);
+    border: 1px solid #485e73;
+  }
+  button.btn-secondary:hover {
+    background: #334657;
+  }
+  button.btn-danger {
+    background: #c0392b;
+    color: #fff;
+  }
+  /* HUD */
+  #hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 20;
+  }
+  .hud-top-left {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    min-width: 225px;
+    pointer-events: auto;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+  }
+  .player-badge {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-weight: 700;
+    font-size: 0.95rem;
+  }
+  .bar-group {
+    margin-bottom: 7px;
+  }
+  .bar-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-bottom: 2px;
+  }
+  .bar-track {
+    width: 100%;
+    height: 9px;
+    background: #0b0f13;
+    border-radius: 5px;
+    overflow: hidden;
+    border: 1px solid #26323d;
+  }
+  .bar-fill {
+    height: 100%;
+    transition: width 0.15s ease-out;
+  }
+  .hud-top-right {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    pointer-events: auto;
+  }
+  .env-box {
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    padding: 10px 14px;
+    text-align: right;
+    font-size: 0.85rem;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+  }
+  .hud-actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .icon-btn {
+    background: var(--panel-bg);
+    color: var(--text-main);
+    border: 1px solid var(--panel-border);
+    border-radius: 9px;
+    padding: 7px 11px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .icon-btn:hover {
+    background: #283745;
+    border-color: var(--accent);
+  }
+  /* HOTBAR / INVENTORY QUICK BAR */
+  .hotbar {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 8px;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+    padding: 8px 12px;
+    pointer-events: auto;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.65);
+    max-width: 95vw;
+    overflow-x: auto;
+  }
+  .slot {
+    width: 54px;
+    height: 54px;
+    background: rgba(10, 15, 20, 0.85);
+    border: 2px solid #2f3e4c;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: border-color 0.15s, transform 0.1s;
+  }
+  .slot:hover {
+    border-color: #6b87a1;
+  }
+  .slot.active {
+    border-color: var(--accent);
+    background: rgba(230, 157, 53, 0.18);
+    transform: translateY(-2px);
+  }
+  .slot-icon {
+    font-size: 1.4rem;
+  }
+  .slot-count {
+    position: absolute;
+    bottom: 2px;
+    right: 5px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #fff;
+    text-shadow: 1px 1px 2px #000;
+  }
+  .slot-key {
+    position: absolute;
+    top: 2px;
+    left: 4px;
+    font-size: 0.65rem;
+    color: var(--text-muted);
+  }
+  /* MODAL PANELS (CRAFTING, MERCHANT, PAUSE) */
+  .modal-window {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: var(--panel-bg);
+    border: 2px solid var(--accent);
+    border-radius: 16px;
+    padding: 22px;
+    width: min(92vw, 560px);
+    max-height: 84vh;
+    overflow-y: auto;
+    z-index: 60;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.85);
+    pointer-events: auto;
+  }
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--panel-border);
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+  }
+  .modal-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--accent);
+  }
+  .close-btn {
+    background: #2c3945;
+    border: none;
+    color: #fff;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .trade-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .trade-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid #2e3d4b;
+    border-radius: 10px;
+    padding: 10px 14px;
+    gap: 10px;
+  }
+  .trade-info {
+    text-align: left;
+  }
+  .trade-name {
+    font-weight: 700;
+    font-size: 0.95rem;
+  }
+  .trade-cost {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+  .trade-btn {
+    background: #27ae60;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .trade-btn:disabled {
+    background: #3a4652;
+    color: #7b8c9c;
+    cursor: not-allowed;
+  }
+  /* TOAST NOTIFICATIONS */
+  #toastContainer {
+    position: fixed;
+    top: 85px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+    z-index: 50;
+  }
+  .toast {
+    background: rgba(15, 22, 29, 0.92);
+    border: 1px solid var(--accent);
+    color: #fff;
+    padding: 7px 16px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    animation: fadeUp 0.25s ease-out;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  /* MOBILE TOUCH CONTROLS */
+  #mobileControls {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 30;
+  }
+  .joystick-zone {
+    position: absolute;
+    bottom: 92px;
+    left: 24px;
+    width: 120px;
+    height: 120px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 2px solid rgba(255, 255, 255, 0.22);
+    border-radius: 50%;
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .joystick-knob {
+    width: 48px;
+    height: 48px;
+    background: rgba(230, 157, 53, 0.75);
+    border-radius: 50%;
+    border: 2px solid #fff;
+    transform: translate(0px, 0px);
+  }
+  .mobile-action-btns {
+    position: absolute;
+    bottom: 92px;
+    right: 22px;
+    display: grid;
+    grid-template-columns: repeat(2, 62px);
+    gap: 12px;
+    pointer-events: auto;
+  }
+  .m-btn {
+    width: 62px;
+    height: 62px;
+    border-radius: 50%;
+    background: rgba(22, 32, 42, 0.82);
+    border: 2px solid rgba(255,255,255,0.3);
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 800;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  }
+  .m-btn:active {
+    background: var(--accent);
+    color: #111;
+    transform: scale(0.94);
+  }
+  .m-btn span {
+    font-size: 1.25rem;
+  }
+  .controls-hint {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    margin-top: 14px;
+  }
+  @media (min-width: 900px) {
+    .mobile-only-hint { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<!-- START / CHARACTER SELECT MENU -->
+<div id="startMenu" class="overlay">
+  <div class="menu-card">
+    <h1 class="game-title">TIERRAS SALVAJES</h1>
+    <p class="subtitle">Exploración, recolección, monstruos nocturnos y comercio ambulante</p>
+
+    <div class="char-grid" id="charGrid"></div>
+
+    <div class="btn-row">
+      <button class="btn" id="btnStartGame">▶ INICIAR AVENTURA</button>
+      <button class="btn btn-secondary hidden" id="btnLoadSave">📂 CARGAR PARTIDA GUARDADA</button>
+    </div>
+
+    <p class="controls-hint">
+      <strong>PC:</strong> WASD / Flechas moverse • Clic / Espacio atacar o recolectar • E interactuar / comerciar • C fabricar • 1-6 inventario<br>
+      <strong>Móvil:</strong> Joystick táctil izquierdo y botones de acción derechos (activables en el HUD)
+    </p>
+  </div>
+</div>
+
+<!-- GAME OVER MENU -->
+<div id="gameOverMenu" class="overlay hidden">
+  <div class="menu-card" style="max-width:460px;">
+    <h1 class="game-title" style="color:#e74c3c;">HAS CAÍDO</h1>
+    <p class="subtitle" id="deathReason">La naturaleza salvaje reclamó tu vida.</p>
+    <p id="survivalSummary" style="margin-bottom:20px; font-weight:700; color:var(--accent);"></p>
+    <div class="btn-row">
+      <button class="btn" id="btnRestart">🔄 VOLVER A INTENTAR</button>
+      <button class="btn btn-secondary hidden" id="btnLoadAfterDeath">📂 CARGAR ÚLTIMO GUARDADO</button>
+    </div>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div class="hud-top-left">
+    <div class="player-badge">
+      <span id="hudPlayerName">Explorador</span>
+      <span style="color:var(--accent);" id="hudGold">🪙 15</span>
+    </div>
+    <div class="bar-group">
+      <div class="bar-label"><span>❤️ Salud</span><span id="hpText">100/100</span></div>
+      <div class="bar-track"><div class="bar-fill" id="hpBar" style="width:100%; background:var(--hp-color);"></div></div>
+    </div>
+    <div class="bar-group">
+      <div class="bar-label"><span>🍖 Saciedad</span><span id="hungerText">100/100</span></div>
+      <div class="bar-track"><div class="bar-fill" id="hungerBar" style="width:100%; background:var(--hunger-color);"></div></div>
+    </div>
+    <div class="bar-group" style="margin-bottom:0;">
+      <div class="bar-label"><span>⚡ Energía</span><span id="staminaText">100/100</span></div>
+      <div class="bar-track"><div class="bar-fill" id="staminaBar" style="width:100%; background:var(--stamina-color);"></div></div>
+    </div>
+  </div>
+
+  <div class="hud-top-right">
+    <div class="env-box">
+      <div style="font-weight:800; color:var(--accent);" id="hudDayTime">Día 1 • 08:00 ☀️</div>
+      <div style="font-size:0.78rem; color:var(--text-muted);" id="hudBiome">Pradera Verde</div>
+      <div style="font-size:0.75rem; color:#82ccdd;" id="hudMerchantDist">🛒 Comerciante: Cerca</div>
+    </div>
+    <div class="hud-actions">
+      <button class="icon-btn" id="btnOpenCraft" title="Fabricar (C)">🔨 Crear</button>
+      <button class="icon-btn" id="btnInteractHud" title="Interactuar (E)">🤝 Hablar/Usar</button>
+      <button class="icon-btn" id="btnSaveGame" title="Guardar partida">💾 Guardar</button>
+      <button class="icon-btn" id="btnToggleTouch" title="Controles táctiles">📱 Táctil</button>
+      <button class="icon-btn" id="btnToggleSound" title="Audio">🔊</button>
+    </div>
+  </div>
+
+  <div id="toastContainer"></div>
+
+  <div class="hotbar" id="hotbar"></div>
+</div>
+
+<!-- MOBILE TOUCH CONTROLS -->
+<div id="mobileControls" class="hidden">
+  <div class="joystick-zone" id="joystickZone">
+    <div class="joystick-knob" id="joystickKnob"></div>
+  </div>
+  <div class="mobile-action-btns">
+    <button class="m-btn" id="mBtnInteract"><span>🤝</span>USAR</button>
+    <button class="m-btn" id="mBtnAttack" style="border-color:var(--accent);"><span>⚔️</span>ATACAR</button>
+    <button class="m-btn" id="mBtnDash"><span>💨</span>CORRER</button>
+    <button class="m-btn" id="mBtnEat"><span>🍖</span>COMER</button>
+  </div>
+</div>
+
+<!-- CRAFTING MODAL -->
+<div id="craftModal" class="modal-window hidden">
+  <div class="modal-header">
+    <span class="modal-title">🔨 Mesa de Supervivencia</span>
+    <button class="close-btn" onclick="closeModals()">✕</button>
+  </div>
+  <div class="trade-list" id="craftList"></div>
+</div>
+
+<!-- MERCHANT MODAL -->
+<div id="merchantModal" class="modal-window hidden">
+  <div class="modal-header">
+    <span class="modal-title">🛒 Caravana de Don Mateo</span>
+    <button class="close-btn" onclick="closeModals()">✕</button>
+  </div>
+  <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:12px;">
+    "¡Bienvenido viajero! Mis burros cargan los mejores suministros de la frontera. ¿Qué compramos o vendemos hoy?"
+  </p>
+  <div class="trade-list" id="merchantList"></div>
+</div>
+
+<script>
+/* ==========================================================================
+   SISTEMA DE AUDIO SINTETIZADO (WEB AUDIO API - SIN ARCHIVOS EXTERNOS)
+   ========================================================================== */
+const SoundFX = {
+  ctx: null,
+  enabled: true,
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  },
+  play(type) {
+    if (!this.enabled) return;
+    this.init();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    if (type === 'hit') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.exponentialRampToValueAtTime(45, now + 0.14);
+      gain.gain.setValueAtTime(0.28, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+      osc.start(now);
+      osc.stop(now + 0.14);
+    } else if (type === 'chop') {
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(120, now);
+      osc.frequency.exponentialRampToValueAtTime(60, now + 0.1);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+      osc.start(now);
+      osc.stop(now + 0.1);
+    } else if (type === 'pickup') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(480, now);
+      osc.frequency.exponentialRampToValueAtTime(820, now + 0.12);
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+      osc.start(now);
+      osc.stop(now + 0.12);
+    } else if (type === 'coin') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(980, now);
+      osc.frequency.setValueAtTime(1320, now + 0.07);
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    } else if (type === 'hurt') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(140, now);
+      osc.frequency.linearRampToValueAtTime(65, now + 0.22);
+      gain.gain.setValueAtTime(0.28, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+      osc.start(now);
+      osc.stop(now + 0.22);
+    } else if (type === 'eat') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(320, now);
+      osc.frequency.setValueAtTime(440, now + 0.08);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+      osc.start(now);
+      osc.stop(now + 0.18);
+    } else if (type === 'animal') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(210, now);
+      osc.frequency.linearRampToValueAtTime(160, now + 0.18);
+      osc.frequency.linearRampToValueAtTime(190, now + 0.32);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.34);
+      osc.start(now);
+      osc.stop(now + 0.34);
+    }
+  }
+};
+
+/* ==========================================================================
+   DATOS DE PERSONAJES, ITEMS Y RECETAS
+   ========================================================================== */
+const CHARACTERS = [
+  {
+    id: 'ranger',
+    name: 'Kaelen',
+    role: 'Montaraz Veloz',
+    icon: '🏹',
+    color: '#2ecc71',
+    hatColor: '#1e8449',
+    maxHp: 100,
+    maxStamina: 130,
+    speed: 235,
+    damage: 18,
+    gatherBonus: 1,
+    desc: 'Alta velocidad y resistencia. Ideal para explorar rápido y cazar.'
+  },
+  {
+    id: 'guardian',
+    name: 'Valeria',
+    role: 'Guardiana de Hierro',
+    icon: '🛡️',
+    color: '#3498db',
+    hatColor: '#1b4f72',
+    maxHp: 145,
+    maxStamina: 95,
+    speed: 195,
+    damage: 25,
+    gatherBonus: 1,
+    desc: 'Gran resistencia física y golpe contundente contra monstruos.'
+  },
+  {
+    id: 'forager',
+    name: 'Tadeo',
+    role: 'Leñador Artesano',
+    icon: '🪓',
+    color: '#e67e22',
+    hatColor: '#935116',
+    maxHp: 115,
+    maxStamina: 110,
+    speed: 210,
+    damage: 20,
+    gatherBonus: 2,
+    desc: 'Obtiene recursos extra al talar árboles y picar minerales.'
+  }
+];
+
+const ITEMS_META = {
+  wood:     { name: 'Madera',         icon: '🪵', type: 'resource' },
+  stone:    { name: 'Piedra',         icon: '🪨', type: 'resource' },
+  berries:  { name: 'Bayas Silvestres', icon: '🍒', type: 'food', hunger: 16, hp: 4 },
+  meat:     { name: 'Carne Cruda',    icon: '🥩', type: 'food', hunger: 22, hp: 5 },
+  cooked:   { name: 'Asado Caliente', icon: '🍖', type: 'food', hunger: 48, hp: 22 },
+  potion:   { name: 'Elixir Curativo',icon: '🧪', type: 'potion', hunger: 5, hp: 55 },
+  spear:    { name: 'Lanza Reforzada',icon: '🔱', type: 'weapon', dmgBonus: 14 },
+  campfire: { name: 'Fogata Portátil',icon: '🔥', type: 'placeable' }
+};
+
+const CRAFT_RECIPES = [
+  {
+    id: 'cooked',
+    name: 'Asado Caliente (+48 Saciedad, +22 Salud)',
+    icon: '🍖',
+    cost: { meat: 1, wood: 2 },
+    result: { item: 'cooked', qty: 1 }
+  },
+  {
+    id: 'spear',
+    name: 'Lanza Reforzada (+14 Daño permanente)',
+    icon: '🔱',
+    cost: { wood: 5, stone: 3 },
+    result: { item: 'spear', qty: 1 },
+    unique: true
+  },
+  {
+    id: 'potion',
+    name: 'Elixir Curativo (+55 Salud inmediata)',
+    icon: '🧪',
+    cost: { berries: 4, stone: 1 },
+    result: { item: 'potion', qty: 1 }
+  },
+  {
+    id: 'campfire',
+    name: 'Fogata (Ilumina y regenera energía)',
+    icon: '🔥',
+    cost: { wood: 6, stone: 2 },
+    result: { item: 'campfire', qty: 1 }
+  }
+];
+
+/* ==========================================================================
+   ESTADO GLOBAL DEL JUEGO
+   ========================================================================== */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const WORLD_SIZE = 3200;
+let selectedCharId = 'ranger';
+let gameState = 'menu'; // 'menu', 'playing', 'gameover'
+let lastTime = 0;
+
+let game = {
+  day: 1,
+  timeOfDay: 0.32, // 0..1 (0.25 amanecer, 0.5 mediodía, 0.75 anochecer)
+  gold: 15,
+  kills: 0,
+  player: null,
+  inventory: {},
+  hotbarOrder: ['wood', 'stone', 'berries', 'meat', 'cooked', 'potion'],
+  selectedSlot: 0,
+  hasSpear: false,
+  resources: [],
+  enemies: [],
+  animals: [],
+  campfires: [],
+  particles: [],
+  floatingTexts: [],
+  merchant: null,
+  camera: { x: 0, y: 0, shake: 0 }
+};
+
+/* ==========================================================================
+   INICIALIZACIÓN DE UI Y SELECCIÓN DE PERSONAJE
+   ========================================================================== */
+function renderCharacterCards() {
+  const grid = document.getElementById('charGrid');
+  grid.innerHTML = '';
+  CHARACTERS.forEach(c => {
+    const card = document.createElement('div');
+    card.className = 'char-card' + (c.id === selectedCharId ? ' selected' : '');
+    card.innerHTML = `
+      <div class="char-header">
+        <div class="char-avatar" style="background:${c.color};">${c.icon}</div>
+        <div>
+          <div class="char-name">${c.name}</div>
+          <div class="char-role">${c.role}</div>
+        </div>
+      </div>
+      <div class="char-stats">
+        ❤️ Salud: <b>${c.maxHp}</b> | ⚡ Energía: <b>${c.maxStamina}</b><br>
+        ⚔️ Ataque: <b>${c.damage}</b> | 🪓 Recolección: <b>x${c.gatherBonus}</b><br>
+        <div style="margin-top:6px; color:#dce6f0;">${c.desc}</div>
+      </div>
+    `;
+    card.onclick = () => {
+      selectedCharId = c.id;
+      renderCharacterCards();
+    };
+    grid.appendChild(card);
+  });
+}
+
+function checkExistingSave() {
+  const saved = localStorage.getItem('tierras_salvajes_save_v1');
+  const btnLoad = document.getElementById('btnLoadSave');
+  const btnLoadDeath = document.getElementById('btnLoadAfterDeath');
+  if (saved) {
+    btnLoad.classList.remove('hidden');
+    btnLoadDeath.classList.remove('hidden');
+  } else {
+    btnLoad.classList.add('hidden');
+    btnLoadDeath.classList.add('hidden');
+  }
+}
+
+/* ==========================================================================
+   CREACIÓN DEL MUNDO Y ENTIDADES
+   ========================================================================== */
+function getBiomeAt(x, y) {
+  if (x < 1050 && y < 1050) return 'Bosque Frondoso';
+  if (x > 2150 && y < 1200) return 'Cantera Rocosa';
+  if (y > 2200) return 'Páramo Sombrío';
+  return 'Pradera Central';
+}
+
+function createNewWorld(charId) {
+  const charTemplate = CHARACTERS.find(c => c.id === charId) || CHARACTERS[0];
+  game.day = 1;
+  game.timeOfDay = 0.30;
+  game.gold = 20;
+  game.kills = 0;
+  game.hasSpear = false;
+  game.inventory = {
+    wood: 2,
+    stone: 1,
+    berries: 3,
+    meat: 0,
+    cooked: 1,
+    potion: 0
+  };
+  game.selectedSlot = 2;
+
+  game.player = {
+    charId: charTemplate.id,
+    name: charTemplate.name,
+    color: charTemplate.color,
+    hatColor: charTemplate.hatColor,
+    x: WORLD_SIZE / 2,
+    y: WORLD_SIZE / 2,
+    radius: 18,
+    hp: charTemplate.maxHp,
+    maxHp: charTemplate.maxHp,
+    hunger: 100,
+    maxHunger: 100,
+    stamina: charTemplate.maxStamina,
+    maxStamina: charTemplate.maxStamina,
+    speed: charTemplate.speed,
+    baseDamage: charTemplate.damage,
+    gatherBonus: charTemplate.gatherBonus,
+    facing: 0,
+    attackTimer: 0,
+    attackCooldown: 0,
+    invulnTimer: 0,
+    walkAnim: 0
+  };
+
+  // Comerciante ambulante con su carrito y animales de carga
+  game.merchant = {
+    x: WORLD_SIZE / 2 + 180,
+    y: WORLD_SIZE / 2 - 90,
+    vx: 28,
+    vy: 14,
+    dirTimer: 4,
+    angle: 0,
+    wheelAnim: 0
+  };
+
+  game.resources = [];
+  game.enemies = [];
+  game.animals = [];
+  game.campfires = [
+    { x: WORLD_SIZE / 2 - 70, y: WORLD_SIZE / 2 + 40, life: 9999 }
+  ];
+  game.particles = [];
+  game.floatingTexts = [];
+
+  // Generar recursos naturales
+  for (let i = 0; i < 165; i++) {
+    const rx = 120 + Math.random() * (WORLD_SIZE - 240);
+    const ry = 120 + Math.random() * (WORLD_SIZE - 240);
+    if (Math.hypot(rx - game.player.x, ry - game.player.y) < 150) continue;
+
+    const roll = Math.random();
+    let type = 'tree';
+    if (rx > 2100 && ry < 1300) {
+      type = roll < 0.7 ? 'rock' : 'tree';
+    } else if (rx < 1100 && ry < 1100) {
+      type = roll < 0.75 ? 'tree' : 'bush';
+    } else {
+      type = roll < 0.45 ? 'tree' : (roll < 0.75 ? 'rock' : 'bush');
+    }
+
+    game.resources.push({
+      id: i,
+      type,
+      x: rx,
+      y: ry,
+      hp: type === 'rock' ? 55 : (type === 'tree' ? 40 : 20),
+      maxHp: type === 'rock' ? 55 : (type === 'tree' ? 40 : 20),
+      hitAnim: 0
+    });
+  }
+
+  // Generar fauna silvestre (ciervos, ovejas y jabalíes)
+  const animalTypes = [
+    { kind: 'deer', name: 'Ciervo', color: '#c08552', hp: 35, speed: 125, meat: 2, passive: true },
+    { kind: 'sheep', name: 'Oveja', color: '#ecf0f1', hp: 28, speed: 75, meat: 2, passive: true },
+    { kind: 'boar', name: 'Jabalí', color: '#6e473b', hp: 50, speed: 105, meat: 3, passive: false }
+  ];
+  for (let i = 0; i < 26; i++) {
+    const t = animalTypes[i % animalTypes.length];
+    game.animals.push({
+      ...t,
+      x: 200 + Math.random() * (WORLD_SIZE - 400),
+      y: 200 + Math.random() * (WORLD_SIZE - 400),
+      maxHp: t.hp,
+      vx: 0,
+      vy: 0,
+      aiTimer: Math.random() * 3,
+      fleeTimer: 0,
+      anim: Math.random() * 6
+    });
+  }
+
+  // Generar monstruos iniciales
+  spawnMonsters(14);
+}
+
+function spawnMonsters(count) {
+  const types = [
+    { kind: 'goblin', name: 'Trasgo Saqueador', color: '#27ae60', hp: 45, speed: 130, dmg: 10, gold: 5, radius: 16 },
+    { kind: 'wolf', name: 'Huargo Sombrío', color: '#576574', hp: 60, speed: 160, dmg: 14, gold: 7, radius: 17 },
+    { kind: 'golem', name: 'Espectro de Piedra', color: '#8e44ad', hp: 110, speed: 85, dmg: 22, gold: 14, radius: 22 }
+  ];
+  for (let i = 0; i < count; i++) {
+    let ex, ey;
+    do {
+      ex = 150 + Math.random() * (WORLD_SIZE - 300);
+      ey = 150 + Math.random() * (WORLD_SIZE - 300);
+    } while (Math.hypot(ex - game.player.x, ey - game.player.y) < 420);
+
+    const t = types[Math.floor(Math.random() * types.length)];
+    game.enemies.push({
+      ...t,
+      x: ex,
+      y: ey,
+      maxHp: t.hp,
+      hitFlash: 0,
+      attackCd: 0,
+      anim: Math.random() * 5
+    });
+  }
+}
+
+/* ==========================================================================
+   SISTEMA DE CONTROLES (TECLADO, RATÓN Y TÁCTIL MÓVIL)
+   ========================================================================== */
+const keys = {};
+const joystick = { active: false, dx: 0, dy: 0 };
+let isSprinting = false;
+
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (gameState !== 'playing') return;
+
+  if (e.code === 'Space') {
+    e.preventDefault();
+    triggerPlayerAttack();
+  } else if (e.code === 'KeyE') {
+    triggerInteract();
+  } else if (e.code === 'KeyC') {
+    toggleCraftModal();
+  } else if (e.code === 'KeyQ') {
+    consumeSelectedItem();
+  } else if (e.code === 'Escape') {
+    closeModals();
+  } else if (e.key >= '1' && e.key <= '6') {
+    game.selectedSlot = parseInt(e.key) - 1;
+    updateHotbarUI();
+  }
+});
+
+window.addEventListener('keyup', e => {
+  keys[e.code] = false;
+});
+
+canvas.addEventListener('pointerdown', e => {
+  if (gameState !== 'playing') return;
+  if (e.target !== canvas) return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left + game.camera.x;
+  const my = e.clientY - rect.top + game.camera.y;
+  game.player.facing = Math.atan2(my - game.player.y, mx - game.player.x);
+  triggerPlayerAttack();
+});
+
+// Joystick táctil móvil
+const joyZone = document.getElementById('joystickZone');
+const joyKnob = document.getElementById('joystickKnob');
+
+joyZone.addEventListener('touchstart', e => {
+  e.preventDefault();
+  joystick.active = true;
+  handleJoystickMove(e.touches[0]);
+}, { passive: false });
+
+joyZone.addEventListener('touchmove', e => {
+  e.preventDefault();
+  if (joystick.active) handleJoystickMove(e.touches[0]);
+}, { passive: false });
+
+const resetJoystick = () => {
+  joystick.active = false;
+  joystick.dx = 0;
+  joystick.dy = 0;
+  joyKnob.style.transform = 'translate(0px, 0px)';
+};
+joyZone.addEventListener('touchend', resetJoystick);
+joyZone.addEventListener('touchcancel', resetJoystick);
+
+function handleJoystickMove(touch) {
+  const rect = joyZone.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  let dx = touch.clientX - cx;
+  let dy = touch.clientY - cy;
+  const maxDist = 42;
+  const dist = Math.hypot(dx, dy);
+  if (dist > maxDist) {
+    dx = (dx / dist) * maxDist;
+    dy = (dy / dist) * maxDist;
+  }
+  joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+  joystick.dx = dx / maxDist;
+  joystick.dy = dy / maxDist;
+}
+
+document.getElementById('mBtnAttack').addEventListener('touchstart', e => { e.preventDefault(); triggerPlayerAttack(); });
+document.getElementById('mBtnInteract').addEventListener('touchstart', e => { e.preventDefault(); triggerInteract(); });
+document.getElementById('mBtnEat').addEventListener('touchstart', e => { e.preventDefault(); consumeSelectedItem(); });
+document.getElementById('mBtnDash').addEventListener('touchstart', e => { e.preventDefault(); isSprinting = true; });
+document.getElementById('mBtnDash').addEventListener('touchend', e => { e.preventDefault(); isSprinting = false; });
+
+/* ==========================================================================
+   ACCIONES DEL JUGADOR (COMBATE, RECOLECCIÓN, CONSUMO, INTERACCIÓN)
+   ========================================================================== */
+function addFloatingText(x, y, text, color = '#fff') {
+  game.floatingTexts.push({ x, y, text, color, life: 1.0 });
+}
+
+function spawnParticles(x, y, color, count = 8) {
+  for (let i = 0; i < count; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 40 + Math.random() * 110;
+    game.particles.push({
+      x, y,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd,
+      color,
+      size: 3 + Math.random() * 4,
+      life: 0.4 + Math.random() * 0.35
+    });
+  }
+}
+
+function triggerPlayerAttack() {
+  const p = game.player;
+  if (!p || p.attackCooldown > 0) return;
+
+  p.attackTimer = 0.22;
+  p.attackCooldown = 0.34;
+  const reach = 68;
+  const dmg = p.baseDamage + (game.hasSpear ? 14 : 0);
+  let hitAnything = false;
+
+  // 1. Golpear monstruos
+  for (let i = game.enemies.length - 1; i >= 0; i--) {
+    const en = game.enemies[i];
+    const dist = Math.hypot(en.x - p.x, en.y - p.y);
+    if (dist <= reach + en.radius) {
+      en.hp -= dmg;
+      en.hitFlash = 0.16;
+      const pushAng = Math.atan2(en.y - p.y, en.x - p.x);
+      en.x += Math.cos(pushAng) * 24;
+      en.y += Math.sin(pushAng) * 24;
+      spawnParticles(en.x, en.y, '#e74c3c', 9);
+      addFloatingText(en.x, en.y - 20, `-${dmg}`, '#ff6b6b');
+      hitAnything = true;
+
+      if (en.hp <= 0) {
+        game.gold += en.gold;
+        game.kills++;
+        if (Math.random() < 0.5) game.inventory.meat = (game.inventory.meat || 0) + 1;
+        addFloatingText(en.x, en.y - 36, `+${en.gold} 🪙`, '#f1c40f');
+        SoundFX.play('coin');
+        game.enemies.splice(i, 1);
+      }
+    }
+  }
+
+  // 2. Cazar animales silvestres
+  for (let i = game.animals.length - 1; i >= 0; i--) {
+    const an = game.animals[i];
+    const dist = Math.hypot(an.x - p.x, an.y - p.y);
+    if (dist <= reach + 18) {
+      an.hp -= dmg;
+      an.fleeTimer = 4.0;
+      const fleeAng = Math.atan2(an.y - p.y, an.x - p.x);
+      an.vx = Math.cos(fleeAng) * an.speed * 1.6;
+      an.vy = Math.sin(fleeAng) * an.speed * 1.6;
+      spawnParticles(an.x, an.y, '#e67e22', 7);
+      addFloatingText(an.x, an.y - 18, `-${dmg}`, '#ffa502');
+      SoundFX.play('animal');
+      hitAnything = true;
+
+      if (an.hp <= 0) {
+        game.inventory.meat = (game.inventory.meat || 0) + an.meat;
+        addFloatingText(an.x, an.y - 32, `+${an.meat} Carne 🥩`, '#2ecc71');
+        game.animals.splice(i, 1);
+        updateHotbarUI();
+      }
+    }
+  }
+
+  // 3. Recolectar recursos (árboles, rocas, arbustos)
+  for (let i = game.resources.length - 1; i >= 0; i--) {
+    const res = game.resources[i];
+    const dist = Math.hypot(res.x - p.x, res.y - p.y);
+    if (dist <= reach + 22) {
+      const power = 15 + (p.gatherBonus - 1) * 8;
+      res.hp -= power;
+      res.hitAnim = 0.15;
+      hitAnything = true;
+
+      if (res.type === 'tree') {
+        spawnParticles(res.x, res.y, '#8d5524', 6);
+        SoundFX.play('chop');
+      } else if (res.type === 'rock') {
+        spawnParticles(res.x, res.y, '#95a5a6', 6);
+        SoundFX.play('chop');
+      } else {
+        spawnParticles(res.x, res.y, '#e74c3c', 6);
+        SoundFX.play('pickup');
+      }
+
+      if (res.hp <= 0) {
+        const bonus = p.gatherBonus;
+        if (res.type === 'tree') {
+          const qty = (2 + Math.floor(Math.random() * 2)) * bonus;
+          game.inventory.wood = (game.inventory.wood || 0) + qty;
+          addFloatingText(res.x, res.y - 20, `+${qty} Madera 🪵`, '#f39c12');
+        } else if (res.type === 'rock') {
+          const qty = (2 + Math.floor(Math.random() * 2)) * bonus;
+          game.inventory.stone = (game.inventory.stone || 0) + qty;
+          addFloatingText(res.x, res.y - 20, `+${qty} Piedra 🪨`, '#bdc3c7');
+        } else {
+          const qty = 2 + Math.floor(Math.random() * 2);
+          game.inventory.berries = (game.inventory.berries || 0) + qty;
+          addFloatingText(res.x, res.y - 20, `+${qty} Bayas 🍒`, '#ff7675');
+        }
+        game.resources.splice(i, 1);
+        updateHotbarUI();
+      }
+    }
+  }
+
+  if (hitAnything) {
+    game.camera.shake = 4;
+    SoundFX.play('hit');
+  }
+}
+
+function consumeSelectedItem() {
+  const key = game.hotbarOrder[game.selectedSlot];
+  const qty = game.inventory[key] || 0;
+  if (qty <= 0) {
+    showToast('No tienes unidades en este espacio.');
+    return;
+  }
+  const meta = ITEMS_META[key];
+  const p = game.player;
+
+  if (meta.type === 'food' || meta.type === 'potion') {
+    game.inventory[key]--;
+    p.hunger = Math.min(p.maxHunger, p.hunger + (meta.hunger || 0));
+    p.hp = Math.min(p.maxHp, p.hp + (meta.hp || 0));
+    SoundFX.play('eat');
+    spawnParticles(p.x, p.y, '#2ecc71', 10);
+    addFloatingText(p.x, p.y - 25, `Usaste ${meta.name}`, '#2ecc71');
+    updateHotbarUI();
+  } else if (key === 'campfire') {
+    game.inventory[key]--;
+    game.campfires.push({
+      x: p.x + Math.cos(p.facing) * 42,
+      y: p.y + Math.sin(p.facing) * 42,
+      life: 180
+    });
+    SoundFX.play('pickup');
+    showToast('🔥 Fogata encendida');
+    updateHotbarUI();
+  } else {
+    showToast(`${meta.name}: Material de construcción o comercio.`);
+  }
+}
+
+function triggerInteract() {
+  const p = game.player;
+  const distMerchant = Math.hypot(game.merchant.x - p.x, game.merchant.y - p.y);
+  if (distMerchant < 130) {
+    openMerchantModal();
+    return;
+  }
+  // Si el objeto seleccionado es consumible, usarlo
+  const key = game.hotbarOrder[game.selectedSlot];
+  if ((game.inventory[key] || 0) > 0 && (ITEMS_META[key].type === 'food' || ITEMS_META[key].type === 'potion' || key === 'campfire')) {
+    consumeSelectedItem();
+  } else {
+    showToast('Acércate al Comerciante Ambulante (🛒) para comerciar.');
+  }
+}
+
+/* ==========================================================================
+   COMERCIANTE AMBULANTE Y FABRICACIÓN (MODALES)
+   ========================================================================== */
+function closeModals() {
+  document.getElementById('craftModal').classList.add('hidden');
+  document.getElementById('merchantModal').classList.add('hidden');
+}
+
+function toggleCraftModal() {
+  const modal = document.getElementById('craftModal');
+  if (!modal.classList.contains('hidden')) {
+    closeModals();
+    return;
+  }
+  closeModals();
+  renderCraftList();
+  modal.classList.remove('hidden');
+}
+
+function renderCraftList() {
+  const list = document.getElementById('craftList');
+  list.innerHTML = '';
+  CRAFT_RECIPES.forEach(rec => {
+    const canAfford = Object.entries(rec.cost).every(([k, v]) => (game.inventory[k] || 0) >= v);
+    const alreadyOwned = rec.unique && game.hasSpear;
+    const costStr = Object.entries(rec.cost).map(([k, v]) => `${v} ${ITEMS_META[k].icon} ${ITEMS_META[k].name}`).join(' + ');
+
+    const div = document.createElement('div');
+    div.className = 'trade-item';
+    div.innerHTML = `
+      <div class="trade-info">
+        <div class="trade-name">${rec.icon} ${rec.name}</div>
+        <div class="trade-cost">Costo: ${costStr}</div>
+      </div>
+      <button class="trade-btn" ${(!canAfford || alreadyOwned) ? 'disabled' : ''}>
+        ${alreadyOwned ? 'Equipado' : 'Fabricar'}
+      </button>
+    `;
+    div.querySelector('button').onclick = () => {
+      if (!canAfford || alreadyOwned) return;
+      Object.entries(rec.cost).forEach(([k, v]) => game.inventory[k] -= v);
+      if (rec.id === 'spear') {
+        game.hasSpear = true;
+        showToast('🔱 ¡Lanza Reforzada equipada!');
+      } else {
+        game.inventory[rec.result.item] = (game.inventory[rec.result.item] || 0) + rec.result.qty;
+        showToast(`Fabricaste ${rec.icon} ${ITEMS_META[rec.result.item].name}`);
+      }
+      SoundFX.play('pickup');
+      updateHotbarUI();
+      renderCraftList();
+    };
+    list.appendChild(div);
+  });
+}
+
+function openMerchantModal() {
+  closeModals();
+  renderMerchantList();
+  document.getElementById('merchantModal').classList.remove('hidden');
+  SoundFX.play('coin');
+}
+
+function renderMerchantList() {
+  const list = document.getElementById('merchantList');
+  list.innerHTML = '';
+
+  const offers = [
+    { type: 'buy', label: 'Comprar Asado Caliente (+48 Saciedad)', icon: '🍖', item: 'cooked', price: 6 },
+    { type: 'buy', label: 'Comprar Elixir Curativo (+55 Salud)', icon: '🧪', item: 'potion', price: 10 },
+    { type: 'buy', label: 'Comprar Paquete de Madera (x5)', icon: '🪵', item: 'wood', qty: 5, price: 5 },
+    { type: 'sell', label: 'Vender Madera (x4)', icon: '🪵', item: 'wood', qty: 4, reward: 5 },
+    { type: 'sell', label: 'Vender Piedra (x4)', icon: '🪨', item: 'stone', qty: 4, reward: 7 },
+    { type: 'sell', label: 'Vender Carne Cruda (x2)', icon: '🥩', item: 'meat', qty: 2, reward: 8 }
+  ];
+
+  offers.forEach(of => {
+    const div = document.createElement('div');
+    div.className = 'trade-item';
+    if (of.type === 'buy') {
+      const canBuy = game.gold >= of.price;
+      div.innerHTML = `
+        <div class="trade-info">
+          <div class="trade-name">${of.icon} ${of.label}</div>
+          <div class="trade-cost">Precio: ${of.price} Monedas 🪙</div>
+        </div>
+        <button class="trade-btn" ${!canBuy ? 'disabled' : ''}>Comprar</button>
+      `;
+      div.querySelector('button').onclick = () => {
+        if (game.gold < of.price) return;
+        game.gold -= of.price;
+        game.inventory[of.item] = (game.inventory[of.item] || 0) + (of.qty || 1);
+        SoundFX.play('coin');
+        updateHotbarUI();
+        renderMerchantList();
+      };
+    } else {
+      const haveQty = game.inventory[of.item] || 0;
+      const canSell = haveQty >= of.qty;
+      div.innerHTML = `
+        <div class="trade-info">
+          <div class="trade-name">${of.icon} ${of.label}</div>
+          <div class="trade-cost">Recibes: +${of.reward} Monedas 🪙 (Tienes: ${haveQty})</div>
+        </div>
+        <button class="trade-btn" style="background:#d35400;" ${!canSell ? 'disabled' : ''}>Vender</button>
+      `;
+      div.querySelector('button').onclick = () => {
+        if ((game.inventory[of.item] || 0) < of.qty) return;
+        game.inventory[of.item] -= of.qty;
+        game.gold += of.reward;
+        SoundFX.play('coin');
+        updateHotbarUI();
+        renderMerchantList();
+      };
+    }
+    list.appendChild(div);
+  });
+}
+
+/* ==========================================================================
+   GUARDADO Y CARGA DE PARTIDAS (LOCALSTORAGE)
+   ========================================================================== */
+function saveGameToLocal() {
+  if (gameState !== 'playing' || !game.player) return;
+  try {
+    const payload = {
+      day: game.day,
+      timeOfDay: game.timeOfDay,
+      gold: game.gold,
+      kills: game.kills,
+      player: game.player,
+      inventory: game.inventory,
+      selectedSlot: game.selectedSlot,
+      hasSpear: game.hasSpear,
+      resources: game.resources,
+      enemies: game.enemies,
+      animals: game.animals,
+      campfires: game.campfires,
+      merchant: game.merchant
+    };
+    localStorage.setItem('tierras_salvajes_save_v1', JSON.stringify(payload));
+    SoundFX.play('pickup');
+    showToast('💾 ¡Partida guardada correctamente!');
+    checkExistingSave();
+  } catch (err) {
+    showToast('⚠️ No se pudo guardar en este navegador.');
+  }
+}
+
+function loadGameFromLocal() {
+  try {
+    const raw = localStorage.getItem('tierras_salvajes_save_v1');
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    Object.assign(game, data);
+    game.particles = [];
+    game.floatingTexts = [];
+    game.camera = { x: game.player.x - canvas.width / 2, y: game.player.y - canvas.height / 2, shake: 0 };
+
+    document.getElementById('startMenu').classList.add('hidden');
+    document.getElementById('gameOverMenu').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    gameState = 'playing';
+    updateHotbarUI();
+    showToast('📂 Partida cargada con éxito.');
+  } catch (err) {
+    showToast('⚠️ Error al cargar los datos guardados.');
+  }
+}
+
+/* ==========================================================================
+   BUCLE PRINCIPAL DE SIMULACIÓN (UPDATE)
+   ========================================================================== */
+function update(dt) {
+  if (gameState !== 'playing') return;
+  const p = game.player;
+
+  // Ciclo día / noche (1 día = 120 segundos reales)
+  game.timeOfDay += dt / 120;
+  if (game.timeOfDay >= 1) {
+    game.timeOfDay -= 1;
+    game.day++;
+    showToast(`🌅 Amanece el Día ${game.day}`);
+    spawnMonsters(5 + game.day);
+  }
+  const isNight = game.timeOfDay > 0.76 || game.timeOfDay < 0.22;
+
+  // Movimiento del jugador
+  let mx = 0, my = 0;
+  if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
+  if (keys['KeyS'] || keys['ArrowDown']) my += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+
+  if (joystick.active) {
+    mx = joystick.dx;
+    my = joystick.dy;
+  }
+
+  const len = Math.hypot(mx, my);
+  if (len > 0.05) {
+    mx /= Math.max(1, len);
+    my /= Math.max(1, len);
+    p.facing = Math.atan2(my, mx);
+    p.walkAnim += dt * 10;
+
+    const wantSprint = (keys['ShiftLeft'] || keys['ShiftRight'] || isSprinting) && p.stamina > 5;
+    const speedMult = wantSprint ? 1.48 : 1.0;
+    if (wantSprint) {
+      p.stamina = Math.max(0, p.stamina - 26 * dt);
+    } else {
+      p.stamina = Math.min(p.maxStamina, p.stamina + 14 * dt);
+    }
+
+    p.x = Math.max(30, Math.min(WORLD_SIZE - 30, p.x + mx * p.speed * speedMult * dt));
+    p.y = Math.max(30, Math.min(WORLD_SIZE - 30, p.y + my * p.speed * speedMult * dt));
+  } else {
+    p.stamina = Math.min(p.maxStamina, p.stamina + 22 * dt);
+  }
+
+  // Temporizadores del jugador
+  if (p.attackTimer > 0) p.attackTimer -= dt;
+  if (p.attackCooldown > 0) p.attackCooldown -= dt;
+  if (p.invulnTimer > 0) p.invulnTimer -= dt;
+
+  // Hambre y regeneración cerca de fogatas
+  p.hunger = Math.max(0, p.hunger - 0.85 * dt);
+  if (p.hunger <= 0) {
+    p.hp -= 3.2 * dt;
+  } else if (p.hunger > 70 && p.hp < p.maxHp) {
+    p.hp = Math.min(p.maxHp, p.hp + 1.5 * dt);
+  }
+
+  // Fogatas
+  for (let i = game.campfires.length - 1; i >= 0; i--) {
+    const cf = game.campfires[i];
+    cf.life -= dt;
+    if (Math.hypot(cf.x - p.x, cf.y - p.y) < 120) {
+      p.stamina = Math.min(p.maxStamina, p.stamina + 18 * dt);
+      if (p.hunger > 20) p.hp = Math.min(p.maxHp, p.hp + 2.5 * dt);
+    }
+    if (cf.life <= 0) game.campfires.splice(i, 1);
+  }
+
+  // Movimiento del Comerciante Ambulante con su caravana
+  const m = game.merchant;
+  const distPlayerMerchant = Math.hypot(m.x - p.x, m.y - p.y);
+  if (distPlayerMerchant > 110) {
+    m.dirTimer -= dt;
+    if (m.dirTimer <= 0) {
+      m.dirTimer = 4 + Math.random() * 5;
+      const ang = Math.random() * Math.PI * 2;
+      m.vx = Math.cos(ang) * 34;
+      m.vy = Math.sin(ang) * 34;
+    }
+    m.x = Math.max(250, Math.min(WORLD_SIZE - 250, m.x + m.vx * dt));
+    m.y = Math.max(250, Math.min(WORLD_SIZE - 250, m.y + m.vy * dt));
+    m.angle = Math.atan2(m.vy, m.vx);
+    m.wheelAnim += dt * 6;
+  }
+
+  // IA de Animales silvestres
+  game.animals.forEach(an => {
+    an.anim += dt * 5;
+    if (an.fleeTimer > 0) {
+      an.fleeTimer -= dt;
+      an.x = Math.max(40, Math.min(WORLD_SIZE - 40, an.x + an.vx * dt));
+      an.y = Math.max(40, Math.min(WORLD_SIZE - 40, an.y + an.vy * dt));
+    } else {
+      an.aiTimer -= dt;
+      if (an.aiTimer <= 0) {
+        an.aiTimer = 2 + Math.random() * 4;
+        if (Math.random() < 0.6) {
+          const a = Math.random() * Math.PI * 2;
+          an.vx = Math.cos(a) * an.speed * 0.45;
+          an.vy = Math.sin(a) * an.speed * 0.45;
+        } else {
+          an.vx = 0; an.vy = 0;
+        }
+      }
+      an.x = Math.max(40, Math.min(WORLD_SIZE - 40, an.x + an.vx * dt));
+      an.y = Math.max(40, Math.min(WORLD_SIZE - 40, an.y + an.vy * dt));
+    }
+  });
+
+  // IA de Monstruos
+  const aggroRange = isNight ? 420 : 270;
+  game.enemies.forEach(en => {
+    en.anim += dt * 7;
+    if (en.hitFlash > 0) en.hitFlash -= dt;
+    if (en.attackCd > 0) en.attackCd -= dt;
+
+    const d = Math.hypot(p.x - en.x, p.y - en.y);
+    if (d < aggroRange) {
+      const ang = Math.atan2(p.y - en.y, p.x - en.x);
+      const nightBoost = isNight ? 1.18 : 1.0;
+      en.x += Math.cos(ang) * en.speed * nightBoost * dt;
+      en.y += Math.sin(ang) * en.speed * nightBoost * dt;
+
+      if (d < p.radius + en.radius + 6 && en.attackCd <= 0 && p.invulnTimer <= 0) {
+        p.hp -= en.dmg;
+        p.invulnTimer = 0.65;
+        en.attackCd = 1.15;
+        game.camera.shake = 7;
+        SoundFX.play('hurt');
+        spawnParticles(p.x, p.y, '#e74c3c', 10);
+        addFloatingText(p.x, p.y - 24, `-${en.dmg} ❤️`, '#ff4757');
+      }
+    }
+  });
+
+  // Mantener población mínima de monstruos
+  if (game.enemies.length < 8) {
+    spawnMonsters(3);
+  }
+
+  // Partículas y textos flotantes
+  for (let i = game.particles.length - 1; i >= 0; i--) {
+    const pt = game.particles[i];
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.life -= dt;
+    if (pt.life <= 0) game.particles.splice(i, 1);
+  }
+  for (let i = game.floatingTexts.length - 1; i >= 0; i--) {
+    const ft = game.floatingTexts[i];
+    ft.y -= 32 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) game.floatingTexts.splice(i, 1);
+  }
+
+  // Verificar derrota
+  if (p.hp <= 0) {
+    p.hp = 0;
+    gameState = 'gameover';
+    closeModals();
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('mobileControls').classList.add('hidden');
+    document.getElementById('gameOverMenu').classList.remove('hidden');
+    document.getElementById('deathReason').textContent =
+      p.hunger <= 0 ? 'Sucumbiste al hambre en tierras inhóspitas.' : 'Fuiste derrotado por las criaturas salvajes.';
+    document.getElementById('survivalSummary').textContent =
+      `Sobreviviste ${game.day} día(s) • Monstruos derrotados: ${game.kills} • Oro: ${game.gold}`;
+    checkExistingSave();
+    return;
+  }
+
+  // Cámara suave con vibración
+  game.camera.x = p.x - canvas.width / 2;
+  game.camera.y = p.y - canvas.height / 2;
+  if (game.camera.shake > 0) {
+    game.camera.x += (Math.random() - 0.5) * game.camera.shake * 2;
+    game.camera.y += (Math.random() - 0.5) * game.camera.shake * 2;
+    game.camera.shake = Math.max(0, game.camera.shake - 25 * dt);
+  }
+
+  updateHUD();
+}
+
+/* ==========================================================================
+   RENDERIZADO VISUAL (ESCENARIOS, PERSONAJES, CARRITO, ANIMALES, LUCES)
+   ========================================================================== */
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!game.player) return;
+
+  ctx.save();
+  ctx.translate(-game.camera.x, -game.camera.y);
+
+  // 1. Suelo y biomas
+  ctx.fillStyle = '#253d29';
+  ctx.fillRect(0, 0, WORLD_SIZE, WORLD_SIZE);
+
+  // Bosque frondoso (Noroeste)
+  ctx.fillStyle = '#1b3320';
+  ctx.fillRect(0, 0, 1050, 1050);
+
+  // Cantera rocosa (Noreste)
+  ctx.fillStyle = '#3b4045';
+  ctx.fillRect(2150, 0, WORLD_SIZE - 2150, 1200);
+
+  // Páramo sombrío (Sur)
+  ctx.fillStyle = '#2c2533';
+  ctx.fillRect(0, 2200, WORLD_SIZE, WORLD_SIZE - 2200);
+
+  // Camino de tierra central
+  ctx.strokeStyle = '#5c4938';
+  ctx.lineWidth = 46;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(400, WORLD_SIZE / 2);
+  ctx.lineTo(WORLD_SIZE - 400, WORLD_SIZE / 2);
+  ctx.moveTo(WORLD_SIZE / 2, 400);
+  ctx.lineTo(WORLD_SIZE / 2, WORLD_SIZE - 400);
+  ctx.stroke();
+
+  // Cuadrícula sutil de textura del terreno
+  ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+  ctx.lineWidth = 1;
+  const startCol = Math.floor(game.camera.x / 100) * 100;
+  const startRow = Math.floor(game.camera.y / 100) * 100;
+  for (let gx = startCol; gx < game.camera.x + canvas.width + 100; gx += 100) {
+    ctx.beginPath(); ctx.moveTo(gx, game.camera.y); ctx.lineTo(gx, game.camera.y + canvas.height); ctx.stroke();
+  }
+  for (let gy = startRow; gy < game.camera.y + canvas.height + 100; gy += 100) {
+    ctx.beginPath(); ctx.moveTo(game.camera.x, gy); ctx.lineTo(game.camera.x + canvas.width, gy); ctx.stroke();
+  }
+
+  // Borde del mapa
+  ctx.strokeStyle = '#c0392b';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(4, 4, WORLD_SIZE - 8, WORLD_SIZE - 8);
+
+  // 2. Fogatas
+  game.campfires.forEach(cf => {
+    const flicker = Math.sin(performance.now() * 0.015) * 4;
+    const grad = ctx.createRadialGradient(cf.x, cf.y, 6, cf.x, cf.y, 115 + flicker);
+    grad.addColorStop(0, 'rgba(255, 165, 2, 0.45)');
+    grad.addColorStop(1, 'rgba(255, 165, 2, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(cf.x, cf.y, 115 + flicker, 0, Math.PI * 2); ctx.fill();
+
+    // Troncos
+    ctx.fillStyle = '#5d4037';
+    ctx.fillRect(cf.x - 14, cf.y - 4, 28, 8);
+    ctx.fillRect(cf.x - 4, cf.y - 14, 8, 28);
+    // Llama
+    ctx.fillStyle = '#ff9f1a';
+    ctx.beginPath(); ctx.arc(cf.x, cf.y, 10 + flicker * 0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff200';
+    ctx.beginPath(); ctx.arc(cf.x, cf.y, 5, 0, Math.PI * 2); ctx.fill();
+  });
+
+  // 3. Recursos naturales (árboles, rocas, arbustos)
+  game.resources.forEach(res => {
+    if (!isVisible(res.x, res.y, 80)) return;
+    const shakeX = res.hitAnim > 0 ? (Math.random() - 0.5) * 6 : 0;
+    if (res.hitAnim > 0) res.hitAnim -= 0.016;
+
+    // Sombra
+    ctx.fillStyle = 'rgba(0,0,0,0.32)';
+    ctx.beginPath(); ctx.ellipse(res.x + shakeX, res.y + 16, 22, 10, 0, 0, Math.PI * 2); ctx.fill();
+
+    if (res.type === 'tree') {
+      ctx.fillStyle = '#5c3a21';
+      ctx.fillRect(res.x - 6 + shakeX, res.y - 8, 12, 24);
+      ctx.fillStyle = '#1e824c';
+      ctx.beginPath(); ctx.arc(res.x + shakeX, res.y - 18, 26, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#26a65b';
+      ctx.beginPath(); ctx.arc(res.x - 7 + shakeX, res.y - 23, 18, 0, Math.PI * 2); ctx.fill();
+    } else if (res.type === 'rock') {
+      ctx.fillStyle = '#7f8c8d';
+      ctx.beginPath();
+      ctx.moveTo(res.x - 20 + shakeX, res.y + 12);
+      ctx.lineTo(res.x - 14 + shakeX, res.y - 14);
+      ctx.lineTo(res.x + 8 + shakeX, res.y - 18);
+      ctx.lineTo(res.x + 22 + shakeX, res.y + 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#95a5a6';
+      ctx.beginPath(); ctx.arc(res.x - 3 + shakeX, res.y - 4, 10, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = '#2ecc71';
+      ctx.beginPath(); ctx.arc(res.x + shakeX, res.y, 17, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e74c3c';
+      [[-6,-4],[6,-2],[0,6],[-4,5],[5,4]].forEach(([bx, by]) => {
+        ctx.beginPath(); ctx.arc(res.x + bx + shakeX, res.y + by, 3.2, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+  });
+
+  // 4. Animales silvestres
+  game.animals.forEach(an => {
+    if (!isVisible(an.x, an.y, 60)) return;
+    const hop = Math.abs(Math.sin(an.anim)) * 3;
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.ellipse(an.x, an.y + 12, 15, 7, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = an.color;
+    ctx.beginPath(); ctx.ellipse(an.x, an.y - hop, 16, 11, 0, 0, Math.PI * 2); ctx.fill();
+    // Cabeza
+    ctx.beginPath(); ctx.arc(an.x + 13, an.y - 6 - hop, 7, 0, Math.PI * 2); ctx.fill();
+    // Ojo
+    ctx.fillStyle = '#111';
+    ctx.beginPath(); ctx.arc(an.x + 15, an.y - 7 - hop, 1.8, 0, Math.PI * 2); ctx.fill();
+  });
+
+  // 5. Comerciante Ambulante con su Carrito y Animales de Carga
+  drawMerchantCaravan(game.merchant);
+
+  // 6. Monstruos
+  game.enemies.forEach(en => {
+    if (!isVisible(en.x, en.y, 60)) return;
+    const bounce = Math.sin(en.anim) * 2.5;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath(); ctx.ellipse(en.x, en.y + en.radius, en.radius, 8, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = en.hitFlash > 0 ? '#ffffff' : en.color;
+    ctx.beginPath(); ctx.arc(en.x, en.y + bounce, en.radius, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#111';
+    ctx.stroke();
+
+    // Ojos brillantes agresivos
+    ctx.fillStyle = '#ff3838';
+    ctx.beginPath();
+    ctx.arc(en.x - 5, en.y - 3 + bounce, 3, 0, Math.PI * 2);
+    ctx.arc(en.x + 5, en.y - 3 + bounce, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Barra de vida sobre el monstruo
+    if (en.hp < en.maxHp) {
+      const bw = 34;
+      ctx.fillStyle = '#000';
+      ctx.fillRect(en.x - bw / 2, en.y - en.radius - 12, bw, 5);
+      ctx.fillStyle = '#e74c3c';
+      ctx.fillRect(en.x - bw / 2, en.y - en.radius - 12, bw * (en.hp / en.maxHp), 5);
+    }
+  });
+
+  // 7. Jugador
+  drawPlayer(game.player);
+
+  // 8. Partículas y textos flotantes
+  game.particles.forEach(pt => {
+    ctx.fillStyle = pt.color;
+    ctx.globalAlpha = Math.max(0, pt.life * 1.5);
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  ctx.font = 'bold 14px sans-serif';
+  ctx.textAlign = 'center';
+  game.floatingTexts.forEach(ft => {
+    ctx.fillStyle = '#000';
+    ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+    ctx.fillStyle = ft.color;
+    ctx.fillText(ft.text, ft.x, ft.y);
+  });
+
+  ctx.restore();
+
+  // 9. Iluminación nocturna ambiental
+  drawNightOverlay();
+}
+
+function drawPlayer(p) {
+  const bob = Math.sin(p.walkAnim) * 2;
+  // Sombra
+  ctx.fillStyle = 'rgba(0,0,0,0.38)';
+  ctx.beginPath(); ctx.ellipse(p.x, p.y + 16, 16, 8, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Arco de ataque animado
+  if (p.attackTimer > 0) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.facing);
+    ctx.strokeStyle = game.hasSpear ? '#f1c40f' : '#ecf0f1';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(0, 0, 48, -0.85, 0.85);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Cuerpo
+  ctx.fillStyle = (p.invulnTimer > 0 && Math.floor(p.invulnTimer * 20) % 2 === 0) ? '#ff7675' : p.color;
+  ctx.beginPath(); ctx.arc(p.x, p.y + bob, p.radius, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#111';
+  ctx.stroke();
+
+  // Capucha / Sombrero distintivo
+  ctx.fillStyle = p.hatColor;
+  ctx.beginPath(); ctx.arc(p.x, p.y - 4 + bob, 13, Math.PI, Math.PI * 2); ctx.fill();
+
+  // Dirección de mirada y arma equipada
+  const hx = p.x + Math.cos(p.facing) * 18;
+  const hy = p.y + Math.sin(p.facing) * 18 + bob;
+  ctx.fillStyle = game.hasSpear ? '#f39c12' : '#bdc3c7';
+  ctx.beginPath(); ctx.arc(hx, hy, 5.5, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawMerchantCaravan(m) {
+  if (!isVisible(m.x, m.y, 160)) return;
+
+  // Aura interactiva cuando el jugador está cerca
+  const dist = Math.hypot(m.x - game.player.x, m.y - game.player.y);
+  if (dist < 135) {
+    ctx.strokeStyle = 'rgba(241, 196, 15, 0.7)';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath(); ctx.arc(m.x, m.y, 125, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Burros de carga tirando del carro
+  [-14, 14].forEach(offsetY => {
+    const bx = m.x + 56;
+    const by = m.y + offsetY;
+    // Cuerda de tiro
+    ctx.strokeStyle = '#8d6e63';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(m.x + 28, m.y + offsetY * 0.5); ctx.lineTo(bx, by); ctx.stroke();
+
+    // Cuerpo del animal de carga
+    ctx.fillStyle = '#7f6c5d';
+    ctx.beginPath(); ctx.ellipse(bx, by, 14, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(bx + 12, by - 4, 6, 0, Math.PI * 2); ctx.fill();
+    // Orejas largas
+    ctx.fillRect(bx + 10, by - 13, 2.5, 7);
+    ctx.fillRect(bx + 13, by - 13, 2.5, 7);
+  });
+
+  // Carrito de madera con toldo
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.fillRect(m.x - 36, m.y - 16, 68, 44);
+
+  ctx.fillStyle = '#6d4c41';
+  ctx.fillRect(m.x - 34, m.y - 22, 64, 38);
+  ctx.strokeStyle = '#3e2723';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(m.x - 34, m.y - 22, 64, 38);
+
+  // Toldo rayado del comerciante
+  ctx.fillStyle = '#d35400';
+  ctx.fillRect(m.x - 32, m.y - 26, 60, 22);
+  ctx.fillStyle = '#f1c40f';
+  ctx.fillRect(m.x - 20, m.y - 26, 12, 22);
+  ctx.fillRect(m.x + 6, m.y - 26, 12, 22);
+
+  // Ruedas del carrito
+  ctx.fillStyle = '#2c1e16';
+  ctx.beginPath();
+  ctx.arc(m.x - 18, m.y + 18, 9, 0, Math.PI * 2);
+  ctx.arc(m.x + 16, m.y + 18, 9, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Comerciante Don Mateo junto al carro
+  ctx.fillStyle = '#9b59b6';
+  ctx.beginPath(); ctx.arc(m.x - 46, m.y + 4, 15, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#f1c40f';
+  ctx.beginPath(); ctx.arc(m.x - 46, m.y - 8, 12, Math.PI, Math.PI * 2); ctx.fill();
+
+  // Etiqueta flotante
+  ctx.font = 'bold 12px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#f1c40f';
+  ctx.fillText('🛒 Comerciante (E)', m.x, m.y - 36);
+}
+
+function drawNightOverlay() {
+  // Calcular oscuridad según la hora del día
+  let darkness = 0;
+  if (game.timeOfDay > 0.72) {
+    darkness = Math.min(0.68, (game.timeOfDay - 0.72) * 3.2);
+  } else if (game.timeOfDay < 0.25) {
+    darkness = Math.min(0.68, (0.25 - game.timeOfDay) * 3.2);
+  }
+  if (darkness <= 0.02) return;
+
+  ctx.save();
+  ctx.fillStyle = `rgba(8, 12, 26, ${darkness})`;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Halo de luz alrededor del jugador en la oscuridad
+  ctx.globalCompositeOperation = 'destination-out';
+  const px = game.player.x - game.camera.x;
+  const py = game.player.y - game.camera.y;
+  const grad = ctx.createRadialGradient(px, py, 35, px, py, 195);
+  grad.addColorStop(0, 'rgba(0,0,0,1)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.arc(px, py, 195, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function isVisible(x, y, margin) {
+  return (
+    x + margin >= game.camera.x &&
+    x - margin <= game.camera.x + canvas.width &&
+    y + margin >= game.camera.y &&
+    y - margin <= game.camera.y + canvas.height
+  );
+}
+
+/* ==========================================================================
+   ACTUALIZACIÓN DE INTERFAZ (HUD, HOTBAR, NOTIFICACIONES)
+   ========================================================================== */
+function updateHUD() {
+  const p = game.player;
+  document.getElementById('hudPlayerName').textContent = `${p.name} ${game.hasSpear ? '🔱' : ''}`;
+  document.getElementById('hudGold').textContent = `🪙 ${game.gold}`;
+
+  document.getElementById('hpText').textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
+  document.getElementById('hpBar').style.width = `${(p.hp / p.maxHp) * 100}%`;
+
+  document.getElementById('hungerText').textContent = `${Math.ceil(p.hunger)}/${p.maxHunger}`;
+  document.getElementById('hungerBar').style.width = `${(p.hunger / p.maxHunger) * 100}%`;
+
+  document.getElementById('staminaText').textContent = `${Math.ceil(p.stamina)}/${p.maxStamina}`;
+  document.getElementById('staminaBar').style.width = `${(p.stamina / p.maxStamina) * 100}%`;
+
+  const totalHours = Math.floor(game.timeOfDay * 24);
+  const mins = Math.floor((game.timeOfDay * 24 - totalHours) * 60);
+  const timeStr = `${String(totalHours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+  const isNight = game.timeOfDay > 0.76 || game.timeOfDay < 0.22;
+  document.getElementById('hudDayTime').textContent = `Día ${game.day} • ${timeStr} ${isNight ? '🌙' : '☀️'}`;
+  document.getElementById('hudBiome').textContent = getBiomeAt(p.x, p.y);
+
+  const distM = Math.round(Math.hypot(game.merchant.x - p.x, game.merchant.y - p.y) / 10);
+  document.getElementById('hudMerchantDist').textContent =
+    distM < 13 ? '🛒 ¡Comerciante al alcance! (E)' : `🛒 Caravana a ${distM}m`;
+}
+
+function updateHotbarUI() {
+  const bar = document.getElementById('hotbar');
+  bar.innerHTML = '';
+  game.hotbarOrder.forEach((key, idx) => {
+    const meta = ITEMS_META[key];
+    const qty = game.inventory[key] || 0;
+    const slot = document.createElement('div');
+    slot.className = 'slot' + (idx === game.selectedSlot ? ' active' : '');
+    slot.innerHTML = `
+      <span class="slot-key">${idx + 1}</span>
+      <span class="slot-icon">${meta.icon}</span>
+      <span class="slot-count">${qty}</span>
+    `;
+    slot.onclick = () => {
+      if (game.selectedSlot === idx) {
+        consumeSelectedItem();
+      } else {
+        game.selectedSlot = idx;
+        updateHotbarUI();
+        showToast(`${meta.icon} ${meta.name} (${qty})`);
+      }
+    };
+    bar.appendChild(slot);
+  });
+}
+
+function showToast(msg) {
+  const container = document.getElementById('toastContainer');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(() => el.remove(), 2400);
+}
+
+/* ==========================================================================
+   EVENTOS DE BOTONES Y ARRANQUE
+   ========================================================================== */
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+document.getElementById('btnStartGame').onclick = () => {
+  SoundFX.init();
+  createNewWorld(selectedCharId);
+  document.getElementById('startMenu').classList.add('hidden');
+  document.getElementById('gameOverMenu').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+    document.getElementById('mobileControls').classList.remove('hidden');
+  }
+  gameState = 'playing';
+  updateHotbarUI();
+  showToast('🌲 Explora, recolecta recursos y busca la caravana.');
+};
+
+document.getElementById('btnRestart').onclick = () => {
+  document.getElementById('gameOverMenu').classList.add('hidden');
+  document.getElementById('startMenu').classList.remove('hidden');
+  gameState = 'menu';
+};
+
+document.getElementById('btnLoadSave').onclick = loadGameFromLocal;
+document.getElementById('btnLoadAfterDeath').onclick = loadGameFromLocal;
+document.getElementById('btnSaveGame').onclick = saveGameToLocal;
+document.getElementById('btnOpenCraft').onclick = toggleCraftModal;
+document.getElementById('btnInteractHud').onclick = triggerInteract;
+
+document.getElementById('btnToggleTouch').onclick = () => {
+  document.getElementById('mobileControls').classList.toggle('hidden');
+};
+
+document.getElementById('btnToggleSound').onclick = (e) => {
+  SoundFX.enabled = !SoundFX.enabled;
+  e.target.textContent = SoundFX.enabled ? '🔊' : '🔇';
+};
+
+function gameLoop(timestamp) {
+  const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+  lastTime = timestamp;
+  update(dt);
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+renderCharacterCards();
+checkExistingSave();
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
