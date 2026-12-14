@@ -1,0 +1,2768 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ANIME SMASH ARENA — 2D Platform Fighter</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Inter:wght@400;500;600;700&display=swap');
+
+    :root {
+      --bg-void: #070913;
+      --bg-panel: rgba(15, 21, 38, 0.86);
+      --border-glow: rgba(99, 179, 237, 0.28);
+      --accent-cyan: #38bdf8;
+      --accent-amber: #fbbf24;
+      --accent-rose: #fb7185;
+      --accent-violet: #a855f7;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-void);
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .font-display {
+      font-family: 'Chakra Petch', sans-serif;
+    }
+
+    .anime-grid-bg {
+      background-image:
+        radial-gradient(circle at 18% 15%, rgba(56, 189, 248, 0.14), transparent 42%),
+        radial-gradient(circle at 82% 20%, rgba(168, 85, 247, 0.14), transparent 45%),
+        radial-gradient(circle at 50% 88%, rgba(251, 113, 133, 0.1), transparent 45%),
+        linear-gradient(to right, rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+    }
+
+    .glass-panel {
+      background: var(--bg-panel);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-glow);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    .btn-anime {
+      transition: transform 0.13s ease, box-shadow 0.13s ease, background-color 0.13s ease, border-color 0.13s ease;
+    }
+
+    .btn-anime:hover {
+      transform: translateY(-2px);
+    }
+
+    .btn-anime:active {
+      transform: translateY(1px) scale(0.985);
+    }
+
+    .gamepad-focus {
+      outline: 3px solid var(--accent-amber) !important;
+      box-shadow: 0 0 0 6px rgba(251, 191, 36, 0.25), 0 12px 28px rgba(0, 0, 0, 0.7) !important;
+      transform: translateY(-2px) scale(1.02) !important;
+    }
+
+    body.tv-mode .tv-text-lg {
+      font-size: 1.08em;
+    }
+
+    body.tv-mode .tv-safe {
+      padding-left: clamp(1rem, 4vw, 3.5rem);
+      padding-right: clamp(1rem, 4vw, 3.5rem);
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .touch-btn {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1.5px solid rgba(148, 163, 184, 0.35);
+      backdrop-filter: blur(8px);
+      color: #f8fafc;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+
+    .touch-btn.active-touch {
+      background: rgba(56, 189, 248, 0.35);
+      border-color: #38bdf8;
+      transform: scale(0.94);
+    }
+  </style>
+</head>
+<body class="anime-grid-bg min-h-screen flex flex-col">
+
+  <!-- Barra superior de estado, gamepad y audio -->
+  <header id="top-bar" class="tv-safe w-full px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-950/70 backdrop-blur-md z-30">
+    <button id="brand-home-btn" type="button" data-nav="true" class="flex items-center gap-3 text-left btn-anime rounded-xl px-2 py-1">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 via-indigo-500 to-fuchsia-600 flex items-center justify-center font-display font-bold text-lg text-white shadow-lg shadow-sky-500/25">
+        AS
+      </div>
+      <div>
+        <div class="font-display font-bold text-base sm:text-lg tracking-wider text-white leading-none">
+          ANIME <span class="text-sky-400">SMASH</span> ARENA
+        </div>
+        <div class="text-[11px] text-slate-400 tracking-wide">2D PLATFORM FIGHTER · XBOX SERIES S READY</div>
+      </div>
+    </button>
+
+    <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+      <div id="gamepad-status-pill" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/90 border border-slate-700/80 text-xs">
+        <span id="gamepad-led" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+        <span id="gamepad-status-text" class="font-medium text-slate-300">Mando: Buscando...</span>
+      </div>
+
+      <button id="quick-tv-btn" type="button" data-nav="true" class="btn-anime px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-emerald-300">
+        📺 <span id="quick-tv-label">TV: AUTO</span>
+      </button>
+
+      <button id="quick-sound-btn" type="button" data-nav="true" class="btn-anime px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-amber-300">
+        🔊 <span id="quick-sound-label">SFX ON</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast de notificación en pantalla -->
+  <div id="toast-banner" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200 px-4 py-2 rounded-full bg-slate-900/95 border border-sky-400/50 text-xs sm:text-sm font-semibold text-sky-200 shadow-xl">
+    Notificación
+  </div>
+
+  <!-- Contenedor principal -->
+  <main class="tv-safe flex-1 w-full max-w-7xl mx-auto px-4 py-5 flex flex-col justify-center">
+
+    <!-- ==================== MENÚ PRINCIPAL ==================== -->
+    <section id="screen-menu" class="screen-view space-y-6">
+      <div class="glass-panel rounded-3xl p-6 sm:p-8 lg:p-10 relative overflow-hidden">
+        <div class="absolute -right-24 -top-24 w-72 h-72 rounded-full bg-sky-500/10 blur-3xl pointer-events-none"></div>
+        <div class="absolute -left-24 -bottom-24 w-72 h-72 rounded-full bg-fuchsia-500/10 blur-3xl pointer-events-none"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
+          <div class="lg:col-span-7 space-y-4">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-xs font-bold uppercase tracking-wider">
+              ⚡ Combate de Plataformas · Daño % · KOs por Zona Límite
+            </div>
+
+            <h1 class="font-display font-bold text-4xl sm:text-5xl lg:text-6xl tracking-tight text-white leading-[1.05]">
+              DOMINA LA <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 via-cyan-300 to-amber-300">ARENA ANIME</span>
+            </h1>
+
+            <p class="text-slate-300 text-sm sm:text-base lg:text-lg max-w-2xl leading-relaxed tv-text-lg">
+              Enfréntate en plataformas flotantes de alta velocidad, sube el <strong class="text-rose-300">% de daño</strong> de tus rivales para mandarlos volando fuera del escenario y ejecuta técnicas especiales, agarres, bloqueos, esquives y ataques definitivos.
+            </p>
+
+            <!-- Selector rápido de modo de partida -->
+            <div class="pt-2">
+              <div class="text-xs uppercase tracking-wider text-slate-400 font-bold mb-2">Modo de Juego Seleccionado</div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <button type="button" data-nav="true" data-mode-select="1v1-cpu" class="mode-pill btn-anime px-3.5 py-2.5 rounded-2xl border text-left bg-sky-500/20 border-sky-400 text-white">
+                  <div class="font-display font-bold text-sm">⚔️ 1P vs CPU</div>
+                  <div class="text-[11px] text-sky-200/80">Duelo vs IA</div>
+                </button>
+                <button type="button" data-nav="true" data-mode-select="local-2p" class="mode-pill btn-anime px-3.5 py-2.5 rounded-2xl border text-left bg-slate-900/85 border-slate-700 text-slate-200">
+                  <div class="font-display font-bold text-sm">🎮 Local 2P</div>
+                  <div class="text-[11px] text-slate-400">Mando + Teclado</div>
+                </button>
+                <button type="button" data-nav="true" data-mode-select="training" class="mode-pill btn-anime px-3.5 py-2.5 rounded-2xl border text-left bg-slate-900/85 border-slate-700 text-slate-200">
+                  <div class="font-display font-bold text-sm">🎯 Entreno</div>
+                  <div class="text-[11px] text-slate-400">Práctica libre</div>
+                </button>
+                <button type="button" data-nav="true" data-mode-select="online-lobby" class="mode-pill btn-anime px-3.5 py-2.5 rounded-2xl border text-left bg-slate-900/85 border-slate-700 text-slate-200">
+                  <div class="font-display font-bold text-sm">🌐 Sala Online</div>
+                  <div class="text-[11px] text-slate-400">Código / Lobby</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Botones principales de acción -->
+            <div class="flex flex-wrap items-center gap-3 pt-3">
+              <button id="btn-go-combat-setup" type="button" data-nav="true" class="btn-anime px-7 py-3.5 rounded-2xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 font-display font-bold text-base sm:text-lg text-white shadow-lg shadow-sky-500/30">
+                ▶ ELEGIR LUCHADORES Y COMBATIR
+              </button>
+              <button id="btn-quick-fight" type="button" data-nav="true" class="btn-anime px-5 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 font-display font-bold text-sm sm:text-base text-slate-950 shadow-lg shadow-amber-500/25">
+                ⚡ PELEA RÁPIDA
+              </button>
+            </div>
+          </div>
+
+          <!-- Tarjetas de acceso rápido -->
+          <div class="lg:col-span-5 grid grid-cols-2 gap-3.5">
+            <button id="nav-card-characters" type="button" data-nav="true" class="glass-panel btn-anime rounded-2xl p-4 text-left hover:border-sky-400/70">
+              <div class="text-2xl mb-1.5">🥋</div>
+              <div class="font-display font-bold text-base text-white">Luchadores</div>
+              <p id="menu-summary-p1" class="text-xs text-sky-300 mt-1 font-medium">P1: Kaelen Vex</p>
+              <p id="menu-summary-p2" class="text-xs text-slate-400">P2: Shinobi Ren</p>
+            </button>
+
+            <button id="nav-card-stages" type="button" data-nav="true" class="glass-panel btn-anime rounded-2xl p-4 text-left hover:border-amber-400/70">
+              <div class="text-2xl mb-1.5">🌋</div>
+              <div class="font-display font-bold text-base text-white">Escenarios</div>
+              <p id="menu-summary-stage" class="text-xs text-amber-300 mt-1 font-medium">Planeta Alienigena</p>
+              <p class="text-xs text-slate-400">4 arenas disponibles</p>
+            </button>
+
+            <button id="nav-card-online" type="button" data-nav="true" class="glass-panel btn-anime rounded-2xl p-4 text-left hover:border-violet-400/70">
+              <div class="text-2xl mb-1.5">📡</div>
+              <div class="font-display font-bold text-base text-white">Lobby / Reglas</div>
+              <p id="menu-summary-rules" class="text-xs text-violet-300 mt-1 font-medium">3 Vidas · IA Normal</p>
+              <p class="text-xs text-slate-400">Local, CPU y Sala Online</p>
+            </button>
+
+            <button id="nav-card-settings" type="button" data-nav="true" class="glass-panel btn-anime rounded-2xl p-4 text-left hover:border-emerald-400/70">
+              <div class="text-2xl mb-1.5">🎮</div>
+              <div class="font-display font-bold text-base text-white">Controles y TV</div>
+              <p class="text-xs text-emerald-300 mt-1 font-medium">Xbox Series S + Teclas</p>
+              <p class="text-xs text-slate-400">Mapeo y guardado local</p>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Guía rápida de controles Xbox Series S y Teclado -->
+      <div class="glass-panel rounded-2xl p-4 sm:p-5 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs sm:text-sm tv-text-lg">
+        <div class="space-y-1">
+          <div class="font-display font-bold text-emerald-300">🎮 XBOX SERIES S</div>
+          <p class="text-slate-300"><strong class="text-white">Stick Izq / D-Pad:</strong> Mover · <strong class="text-white">A:</strong> Saltar / Confirmar</p>
+          <p class="text-slate-300"><strong class="text-white">X:</strong> Ataque Rápido · <strong class="text-white">Y:</strong> Fuerte / Cargar · <strong class="text-white">B:</strong> Especial</p>
+          <p class="text-slate-300"><strong class="text-white">LB:</strong> Agarrar · <strong class="text-white">RB:</strong> Esquivar · <strong class="text-white">LT:</strong> Bloquear · <strong class="text-white">RT:</strong> Definitiva · <strong class="text-white">Menú:</strong> Pausa</p>
+        </div>
+
+        <div class="space-y-1">
+          <div class="font-display font-bold text-sky-300">⌨️ TECLADO</div>
+          <p class="text-slate-300"><strong class="text-white">WASD / Flechas:</strong> Mover · <strong class="text-white">Espacio / W / ↑:</strong> Saltar</p>
+          <p class="text-slate-300"><strong class="text-white">Z / J:</strong> Rápido · <strong class="text-white">X / H:</strong> Fuerte · <strong class="text-white">C / K:</strong> Especial</p>
+          <p class="text-slate-300"><strong class="text-white">Q / U:</strong> Agarrar · <strong class="text-white">Shift / L:</strong> Esquivar · <strong class="text-white">E / O:</strong> Bloquear · <strong class="text-white">R / I:</strong> Definitiva</p>
+        </div>
+
+        <div class="space-y-1">
+          <div class="font-display font-bold text-amber-300">💥 MECÁNICA DE COMBATE</div>
+          <p class="text-slate-300">Cada golpe sube el <strong class="text-rose-300">% de daño</strong> del rival y llena tu <strong class="text-amber-300">Barra Definitiva (RT)</strong>.</p>
+          <p class="text-slate-300">A mayor porcentaje, mayor empuje hacia los bordes del escenario para lograr un <strong class="text-sky-300">KO</strong>.</p>
+          <p class="text-slate-300">En el aire tenés <strong class="text-white">Doble Salto</strong> y <strong class="text-white">Recuperación Especial</strong> para volver a la arena.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SELECCIÓN DE PERSONAJES ==================== -->
+    <section id="screen-characters" class="screen-view hidden space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-display font-bold text-2xl sm:text-3xl text-white">SELECCIÓN DE LUCHADORES</h2>
+          <p class="text-xs sm:text-sm text-slate-400">Elegí a los luchadores para <span id="char-slot-target-label" class="text-sky-300 font-semibold">Jugador 1 y Rival</span></p>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <button id="btn-char-to-stages" type="button" data-nav="true" class="btn-anime px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 font-display font-bold text-xs sm:text-sm text-slate-950">
+            ELEGIR ESCENARIO →
+          </button>
+          <button id="btn-char-start-now" type="button" data-nav="true" class="btn-anime px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 font-display font-bold text-xs sm:text-sm text-slate-950">
+            ⚡ LUCHAR YA
+          </button>
+          <button type="button" data-nav="true" data-back-menu="true" class="btn-anime px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-display font-bold text-xs sm:text-sm text-white">
+            ← MENÚ
+          </button>
+        </div>
+      </div>
+
+      <!-- Alternador de qué slot estamos asignando al tocar una tarjeta -->
+      <div class="flex items-center gap-2">
+        <button id="select-assign-p1" type="button" data-nav="true" class="btn-anime px-4 py-2 rounded-xl text-xs sm:text-sm font-display font-bold border bg-sky-500/25 border-sky-400 text-sky-200">
+          Asignar: JUGADOR 1 (P1)
+        </button>
+        <button id="select-assign-p2" type="button" data-nav="true" class="btn-anime px-4 py-2 rounded-xl text-xs sm:text-sm font-display font-bold border bg-slate-900 border-slate-700 text-slate-300">
+          Asignar: RIVAL (P2)
+        </button>
+      </div>
+
+      <!-- Grid de 4 luchadores -->
+      <div id="characters-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+      <!-- Panel detallado del luchador seleccionado -->
+      <div id="character-detail-card" class="glass-panel rounded-2xl p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center"></div>
+    </section>
+
+    <!-- ==================== SELECCIÓN DE ESCENARIOS ==================== -->
+    <section id="screen-stages" class="screen-view hidden space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-display font-bold text-2xl sm:text-3xl text-white">SELECCIÓN DE ESCENARIO</h2>
+          <p class="text-xs sm:text-sm text-slate-400">Plataformas flotantes, ambientes anime y zonas de KO</p>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <button id="btn-stage-launch" type="button" data-nav="true" class="btn-anime px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 font-display font-bold text-xs sm:text-sm text-slate-950">
+            ⚡ INICIAR COMBATE
+          </button>
+          <button type="button" data-nav="true" data-back-menu="true" class="btn-anime px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-display font-bold text-xs sm:text-sm text-white">
+            ← MENÚ
+          </button>
+        </div>
+      </div>
+
+      <div id="stages-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+    </section>
+
+    <!-- ==================== LOBBY / REGLAS / ONLINE ==================== -->
+    <section id="screen-lobby" class="screen-view hidden space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-display font-bold text-2xl sm:text-3xl text-white">REGLAS, MULTIJUGADOR LOCAL Y SALA ONLINE</h2>
+          <p class="text-xs sm:text-sm text-slate-400">Configurá vidas, dificultad de CPU o creá/uníte a una sala con código</p>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <button id="btn-lobby-fight" type="button" data-nav="true" class="btn-anime px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 font-display font-bold text-xs sm:text-sm text-slate-950">
+            ▶ IR A COMBATIR
+          </button>
+          <button type="button" data-nav="true" data-back-menu="true" class="btn-anime px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-display font-bold text-xs sm:text-sm text-white">
+            ← MENÚ
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Reglas de partida -->
+        <div class="glass-panel rounded-2xl p-5 space-y-4">
+          <h3 class="font-display font-bold text-lg text-amber-300">⚔️ Reglas del Combate</h3>
+
+          <div>
+            <div class="text-xs text-slate-400 mb-2">Vidas (Stocks)</div>
+            <div class="grid grid-cols-4 gap-2">
+              <button type="button" data-nav="true" data-stocks="1" class="stock-opt btn-anime py-2 rounded-xl border text-xs font-bold bg-slate-900 border-slate-700">1 Vida</button>
+              <button type="button" data-nav="true" data-stocks="2" class="stock-opt btn-anime py-2 rounded-xl border text-xs font-bold bg-slate-900 border-slate-700">2 Vidas</button>
+              <button type="button" data-nav="true" data-stocks="3" class="stock-opt btn-anime py-2 rounded-xl border text-xs font-bold bg-amber-400/20 border-amber-400 text-amber-200">3 Vidas</button>
+              <button type="button" data-nav="true" data-stocks="5" class="stock-opt btn-anime py-2 rounded-xl border text-xs font-bold bg-slate-900 border-slate-700">5 Vidas</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="text-xs text-slate-400 mb-2">Nivel de CPU</div>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-nav="true" data-cpu="casual" class="cpu-opt btn-anime py-2 rounded-xl border text-xs font-bold bg-slate-900 border-slate-700">Casual</button>
+              <button type="button" data-nav="true" data-cpu="normal" class="cpu-opt btn-anime py-2 rounded-xl border text-xs font-bold bg-sky-500/20 border-sky-400 text-sky-200">Normal</button>
+              <button type="button" data-nav="true" data-cpu="aggressive" class="cpu-opt btn-anime py-2 rounded-xl border text-xs font-bold bg-slate-900 border-slate-700">Frenético</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="text-xs text-slate-400 mb-2">Duración Máxima</div>
+            <div class="grid grid-cols-4 gap-2">
+              <button type="button" data-nav="true" data-time="120" class="time-opt btn-anime py-2 rounded-xl border text-xs font-bold bg-slate-900 border-slate-700">2:00</button>
+              <button type="button" data-nav="true" data-time="180" class="time-opt btn-anime py-2 rounded-xl border text-xs font-bold bg-sky-500/20 border-sky-400 text-sky-200">3:00</button>
+              <button type="button" data-nav="true" data-time="300" class="time-opt btn-anime py-2 rounded-xl border text-xs font-bold bg-slate-900 border-slate-700">5:00</button>
+              <button type="button" data-nav="true" data-time="0" class="time-opt btn-anime py-2 rounded-xl border text-xs font-bold bg-slate-900 border-slate-700">∞</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lobby de Sala Online / Sincronización Local -->
+        <div class="glass-panel rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-display font-bold text-lg text-violet-300">🌐 Sala Online &amp; Código de Invitación</h3>
+            <span id="room-ping-badge" class="px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-xs text-emerald-300 font-mono">PING: 18ms</span>
+          </div>
+
+          <p class="text-xs text-slate-300 leading-relaxed">
+            Generá un código de sala para invitar o sincronizar con otra ventana/dispositivo en la red o servidor compatible. Si no hay un segundo jugador remoto conectado, podés iniciar el combate con rival CPU o local de inmediato.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button id="btn-create-room" type="button" data-nav="true" class="btn-anime px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 font-display font-bold text-xs text-white">
+              + CREAR CÓDIGO DE SALA
+            </button>
+            <div id="room-code-display" class="px-4 py-2 rounded-xl bg-slate-950 border border-violet-400/40 font-mono font-bold text-sm text-amber-300 tracking-widest">
+              SMASH-7421
+            </div>
+            <button id="btn-copy-room" type="button" data-nav="true" class="btn-anime px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-slate-200">
+              Copiar
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <input id="input-join-code" type="text" maxlength="14" placeholder="Ingresá código (ej. SMASH-7421)" class="flex-1 px-3.5 py-2 rounded-xl bg-slate-950/90 border border-slate-700 text-xs sm:text-sm text-white uppercase tracking-wider focus:outline-none focus:border-sky-400" />
+            <button id="btn-join-room" type="button" data-nav="true" class="btn-anime px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 font-display font-bold text-xs text-slate-950">
+              UNIRSE
+            </button>
+          </div>
+
+          <div id="room-status-box" class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-slate-300">
+            Estado de sala: <strong class="text-sky-300">Listo en modo local/CPU</strong> · Sin bloqueo si jugás solo o con mando en el mismo equipo.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== CONFIGURACIÓN Y MAPEO DE CONTROLES ==================== -->
+    <section id="screen-settings" class="screen-view hidden space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-display font-bold text-2xl sm:text-3xl text-white">CONFIGURACIÓN, CONTROLES Y MODO TV</h2>
+          <p class="text-xs sm:text-sm text-slate-400">Personalizá el mapeo de teclas/mando, deadzone y escala para TV; todo se guarda en localStorage</p>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <button id="btn-save-settings" type="button" data-nav="true" class="btn-anime px-5 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 font-display font-bold text-xs sm:text-sm text-slate-950">
+            💾 GUARDAR AJUSTES
+          </button>
+          <button id="btn-reset-settings" type="button" data-nav="true" class="btn-anime px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-display font-bold text-xs sm:text-sm text-amber-300">
+            ↺ RESTAURAR
+          </button>
+          <button type="button" data-nav="true" data-back-menu="true" class="btn-anime px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-display font-bold text-xs sm:text-sm text-white">
+            ← MENÚ
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Audio, TV y Gamepad -->
+        <div class="glass-panel rounded-2xl p-5 space-y-4">
+          <h3 class="font-display font-bold text-lg text-sky-300">📺 Pantalla, Audio y Xbox Gamepad</h3>
+
+          <div>
+            <div class="flex justify-between text-xs text-slate-300 mb-1">
+              <span>Volumen de Efectos (Web Audio)</span>
+              <span id="label-volume">65%</span>
+            </div>
+            <input id="slider-volume" type="range" min="0" max="100" value="65" class="w-full accent-sky-400 cursor-pointer" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs text-slate-300 mb-1">
+              <span>Zona Muerta Stick Analógico (Deadzone)</span>
+              <span id="label-deadzone">20%</span>
+            </div>
+            <input id="slider-deadzone" type="range" min="5" max="45" value="20" class="w-full accent-emerald-400 cursor-pointer" />
+          </div>
+
+          <div>
+            <div class="text-xs text-slate-400 mb-1.5">Modo TV / Salón</div>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-nav="true" data-tv="auto" class="tv-opt btn-anime py-2 rounded-xl border text-xs font-bold bg-emerald-500/20 border-emerald-400 text-emerald-200">Auto</button>
+              <button type="button" data-nav="true" data-tv="on" class="tv-opt btn-anime py-2 rounded-xl border text-xs font-bold bg-slate-900 border-slate-700">Activado</button>
+              <button type="button" data-nav="true" data-tv="off" class="tv-opt btn-anime py-2 rounded-xl border text-xs font-bold bg-slate-900 border-slate-700">Estándar</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="text-xs text-slate-400 mb-1.5">Controles Táctiles (Móvil / Tablet)</div>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-nav="true" data-touch="auto" class="touch-opt btn-anime py-2 rounded-xl border text-xs font-bold bg-sky-500/20 border-sky-400 text-sky-200">Auto</button>
+              <button type="button" data-nav="true" data-touch="on" class="touch-opt btn-anime py-2 rounded-xl border text-xs font-bold bg-slate-900 border-slate-700">Mostrar</button>
+              <button type="button" data-nav="true" data-touch="off" class="touch-opt btn-anime py-2 rounded-xl border text-xs font-bold bg-slate-900 border-slate-700">Ocultar</button>
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-slate-950/85 border border-slate-800 text-xs text-slate-300 space-y-1">
+            <div class="font-display font-bold text-emerald-300">Xbox Series S Layout Activo</div>
+            <p>Stick Izq / D-Pad: Mover · A: Saltar · X: Rápido · Y: Fuerte/Cargar · B: Especial · LB: Agarrar · RB: Esquivar · LT: Bloquear · RT: Definitiva · Menú: Pausa.</p>
+          </div>
+        </div>
+
+        <!-- Remapeo de Teclas Jugador 1 -->
+        <div class="glass-panel rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-display font-bold text-lg text-amber-300">⌨️ Remapeo de Controles (Teclado)</h3>
+            <span id="remap-listening-hint" class="text-xs text-sky-300 font-semibold">Tocá una acción y presioná una tecla</span>
+          </div>
+
+          <div id="keybind-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PANTALLA DE COMBATE (CANVAS 2D) ==================== -->
+    <section id="screen-battle" class="screen-view hidden w-full">
+      <div class="relative w-full h-[74vh] sm:h-[78vh] min-h-[430px] max-h-[820px] rounded-3xl overflow-hidden border border-slate-700/80 shadow-2xl bg-slate-950">
+        <canvas id="game-canvas"></canvas>
+
+        <!-- HUD Superior de Combate -->
+        <div class="absolute top-0 inset-x-0 p-3 sm:p-4 flex items-start justify-between gap-2 pointer-events-none z-10">
+          <!-- HUD P1 -->
+          <div class="glass-panel rounded-2xl px-3.5 py-2.5 flex items-center gap-3 pointer-events-auto">
+            <div id="hud-p1-badge" class="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-400 flex items-center justify-center font-display font-bold text-base text-sky-300">
+              P1
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span id="hud-p1-name" class="font-display font-bold text-sm sm:text-base text-white">KAELEN VEX</span>
+                <span id="hud-p1-stocks" class="text-xs sm:text-sm text-amber-300">❤️❤️❤️</span>
+              </div>
+              <div id="hud-p1-percent" class="font-display font-bold text-2xl sm:text-3xl leading-tight text-white">0%</div>
+              <div class="w-28 sm:w-36 h-2 rounded-full bg-slate-800 overflow-hidden mt-1 border border-slate-700">
+                <div id="hud-p1-ult" class="h-full bg-gradient-to-r from-sky-400 to-amber-300 transition-all duration-100" style="width: 0%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cronómetro y Botón Pausa -->
+          <div class="flex flex-col items-center gap-1.5 pointer-events-auto">
+            <div class="glass-panel rounded-2xl px-4 py-1.5 text-center">
+              <div id="hud-mode-label" class="text-[10px] uppercase tracking-wider text-sky-300 font-bold">1P VS CPU</div>
+              <div id="hud-timer" class="font-display font-bold text-lg sm:text-xl text-white">03:00</div>
+            </div>
+            <button id="btn-pause-battle" type="button" data-nav="true" class="btn-anime px-3 py-1 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-600 text-xs font-display font-bold text-amber-300">
+              ⏸ PAUSA
+            </button>
+          </div>
+
+          <!-- HUD P2 -->
+          <div class="glass-panel rounded-2xl px-3.5 py-2.5 flex items-center gap-3 pointer-events-auto text-right">
+            <div>
+              <div class="flex items-center justify-end gap-2">
+                <span id="hud-p2-stocks" class="text-xs sm:text-sm text-rose-300">❤️❤️❤️</span>
+                <span id="hud-p2-name" class="font-display font-bold text-sm sm:text-base text-white">SHINOBI REN</span>
+              </div>
+              <div id="hud-p2-percent" class="font-display font-bold text-2xl sm:text-3xl leading-tight text-white">0%</div>
+              <div class="w-28 sm:w-36 h-2 rounded-full bg-slate-800 overflow-hidden mt-1 ml-auto border border-slate-700">
+                <div id="hud-p2-ult" class="h-full bg-gradient-to-r from-amber-300 to-rose-400 transition-all duration-100" style="width: 0%;"></div>
+              </div>
+            </div>
+            <div id="hud-p2-badge" class="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-400 flex items-center justify-center font-display font-bold text-base text-rose-300">
+              CPU
+            </div>
+          </div>
+        </div>
+
+        <!-- Controles Táctiles (Móvil / Tablet / Activado) -->
+        <div id="touch-controls-layer" class="hidden absolute inset-x-3 bottom-3 z-20 flex items-end justify-between pointer-events-none">
+          <div class="grid grid-cols-3 gap-1.5 pointer-events-auto">
+            <div></div>
+            <button type="button" data-touch="up" class="touch-btn w-12 h-12 rounded-xl text-base">▲</button>
+            <div></div>
+            <button type="button" data-touch="left" class="touch-btn w-12 h-12 rounded-xl text-base">◀</button>
+            <button type="button" data-touch="down" class="touch-btn w-12 h-12 rounded-xl text-base">▼</button>
+            <button type="button" data-touch="right" class="touch-btn w-12 h-12 rounded-xl text-base">▶</button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5 pointer-events-auto">
+            <button type="button" data-touch="dodge" class="touch-btn w-12 h-12 rounded-full text-[11px] text-emerald-300">ESQ</button>
+            <button type="button" data-touch="block" class="touch-btn w-12 h-12 rounded-full text-[11px] text-sky-300">BLK</button>
+            <button type="button" data-touch="jump" class="touch-btn w-12 h-12 rounded-full text-xs text-amber-300">SALT</button>
+            <button type="button" data-touch="light" class="touch-btn w-12 h-12 rounded-full text-xs text-white">RÁP</button>
+            <button type="button" data-touch="heavy" class="touch-btn w-12 h-12 rounded-full text-xs text-rose-300">FRT</button>
+            <button type="button" data-touch="special" class="touch-btn w-12 h-12 rounded-full text-xs text-violet-300">ESP</button>
+          </div>
+        </div>
+
+        <!-- Modal de Pausa -->
+        <div id="pause-modal" class="hidden absolute inset-0 z-30 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div class="glass-panel rounded-3xl p-6 sm:p-7 max-w-sm w-full text-center space-y-4">
+            <div class="font-display font-bold text-2xl text-amber-300">⏸ COMBATE EN PAUSA</div>
+            <p class="text-xs text-slate-300">Presioná Menú/Start o Esc para continuar</p>
+            <div class="flex flex-col gap-2.5 pt-1">
+              <button id="btn-resume-match" type="button" data-nav="true" class="btn-anime w-full py-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 font-display font-bold text-sm text-slate-950">
+                ▶ REANUDAR
+              </button>
+              <button id="btn-restart-match" type="button" data-nav="true" class="btn-anime w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 font-display font-bold text-sm text-slate-950">
+                ↺ REINICIAR COMBATE
+              </button>
+              <button id="btn-pause-to-menu" type="button" data-nav="true" class="btn-anime w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-display font-bold text-sm text-white">
+                🏠 VOLVER AL MENÚ
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pantalla de Resultados -->
+        <div id="result-modal" class="hidden absolute inset-0 z-30 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+          <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-4">
+            <div class="inline-block px-3 py-1 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 text-xs font-display font-bold uppercase">
+              🏆 RESULTADO FINAL
+            </div>
+            <h3 id="result-winner-title" class="font-display font-bold text-3xl text-white">¡VICTORIA!</h3>
+            <p id="result-subtitle" class="text-sm text-slate-300">Kaelen Vex dominó la arena.</p>
+
+            <div class="grid grid-cols-2 gap-3 bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 text-xs">
+              <div>
+                <div class="text-slate-400">KOs Realizados</div>
+                <div id="result-kos" class="font-display font-bold text-xl text-sky-300 mt-0.5">3</div>
+              </div>
+              <div>
+                <div class="text-slate-400">Daño Máximo</div>
+                <div id="result-max-dmg" class="font-display font-bold text-xl text-rose-300 mt-0.5">145%</div>
+              </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
+              <button id="btn-result-rematch" type="button" data-nav="true" class="btn-anime flex-1 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 font-display font-bold text-xs sm:text-sm text-slate-950">
+                ⚡ REVANCHA
+              </button>
+              <button id="btn-result-chars" type="button" data-nav="true" class="btn-anime flex-1 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 font-display font-bold text-xs sm:text-sm text-slate-950">
+                🥋 CAMBIAR
+              </button>
+              <button id="btn-result-menu" type="button" data-nav="true" class="btn-anime flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-display font-bold text-xs sm:text-sm text-white">
+                🏠 MENÚ
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. CATÁLOGO DE LUCHADORES Y ESCENARIOS
+      // =========================================================================
+      const CHARACTERS = [
+        {
+          id: 'kaelen',
+          name: 'Kaelen Vex',
+          universe: 'Guerreros Espaciales',
+          badge: 'KV',
+          primary: '#38bdf8',
+          secondary: '#fbbf24',
+          accent: '#0284c7',
+          stats: { speed: 78, power: 92, weight: 108 },
+          moveSpeed: 315,
+          jumpForce: 610,
+          doubleJumpForce: 550,
+          recoveryUp: 690,
+          recoveryDash: 360,
+          specialName: 'Pulso Solar',
+          chargedName: 'Impacto Estelar',
+          ultimateName: 'Supernova Astral'
+        },
+        {
+          id: 'ren',
+          name: 'Shinobi Ren',
+          universe: 'Ninjas & Sombras',
+          badge: 'SR',
+          primary: '#a855f7',
+          secondary: '#f43f5e',
+          accent: '#6b21a8',
+          stats: { speed: 96, power: 76, weight: 92 },
+          moveSpeed: 375,
+          jumpForce: 645,
+          doubleJumpForce: 585,
+          recoveryUp: 720,
+          recoveryDash: 420,
+          specialName: 'Kunai Fantasma',
+          chargedName: 'Corte Eclipse',
+          ultimateName: 'Tormenta de Mil Sombras'
+        },
+        {
+          id: 'vespera',
+          name: 'Captain Vespera',
+          universe: 'Corsarios del Abismo',
+          badge: 'CV',
+          primary: '#fb7185',
+          secondary: '#facc15',
+          accent: '#be123c',
+          stats: { speed: 82, power: 88, weight: 104 },
+          moveSpeed: 325,
+          jumpForce: 600,
+          doubleJumpForce: 545,
+          recoveryUp: 675,
+          recoveryDash: 380,
+          specialName: 'Cañón de Marea',
+          chargedName: 'Tajo del Galeón',
+          ultimateName: 'Furia del Leviatán'
+        },
+        {
+          id: 'seraphina',
+          name: 'Seraphina Blade',
+          universe: 'Espadachines Celestiales',
+          badge: 'SB',
+          primary: '#34d399',
+          secondary: '#e0f2fe',
+          accent: '#059669',
+          stats: { speed: 89, power: 84, weight: 98 },
+          moveSpeed: 348,
+          jumpForce: 625,
+          doubleJumpForce: 565,
+          recoveryUp: 705,
+          recoveryDash: 395,
+          specialName: 'Onda de Acero',
+          chargedName: 'Estocada de Luz',
+          ultimateName: 'Juicio de las Cuchillas'
+        }
+      ];
+
+      const STAGES = [
+        {
+          id: 'alien_planet',
+          name: 'Planeta Alienigena',
+          themeTag: 'Cráteres & Cristales Nebulosos',
+          skyTop: '#09071d',
+          skyBottom: '#28144d',
+          accent: '#38bdf8',
+          mainPlatform: { x: 210, y: 410, w: 580, h: 34, color: '#312e81', topColor: '#38bdf8' },
+          platforms: [
+            { x: 265, y: 295, w: 175, h: 16, oneWay: true, color: '#4338ca', topColor: '#22d3ee' },
+            { x: 560, y: 295, w: 175, h: 16, oneWay: true, color: '#4338ca', topColor: '#22d3ee' },
+            { x: 410, y: 195, w: 180, h: 16, oneWay: true, color: '#5b21b6', topColor: '#c084fc' }
+          ],
+          spawns: [{ x: 340, y: 340 }, { x: 660, y: 340 }]
+        },
+        {
+          id: 'ninja_village',
+          name: 'Aldea Ninja',
+          themeTag: 'Tejados Nocturnos & Faroles',
+          skyTop: '#07111e',
+          skyBottom: '#162844',
+          accent: '#f59e0b',
+          mainPlatform: { x: 195, y: 415, w: 610, h: 34, color: '#1e293b', topColor: '#f59e0b' },
+          platforms: [
+            { x: 235, y: 300, w: 170, h: 16, oneWay: true, color: '#334155', topColor: '#fbbf24' },
+            { x: 595, y: 300, w: 170, h: 16, oneWay: true, color: '#334155', topColor: '#fbbf24' },
+            { x: 415, y: 195, w: 170, h: 16, oneWay: true, color: '#475569', topColor: '#fb7185' }
+          ],
+          spawns: [{ x: 320, y: 340 }, { x: 680, y: 340 }]
+        },
+        {
+          id: 'pirate_ship',
+          name: 'Barco Pirata',
+          themeTag: 'Cubierta en Alta Mar & Mástiles',
+          skyTop: '#071926',
+          skyBottom: '#0f3d52',
+          accent: '#fb7185',
+          mainPlatform: { x: 180, y: 415, w: 640, h: 36, color: '#451a03', topColor: '#d97706' },
+          platforms: [
+            { x: 250, y: 295, w: 165, h: 16, oneWay: true, color: '#78350f', topColor: '#fb7185' },
+            { x: 585, y: 295, w: 165, h: 16, oneWay: true, color: '#78350f', topColor: '#fb7185' },
+            { x: 420, y: 190, w: 160, h: 16, oneWay: true, color: '#92400e', topColor: '#fde047' }
+          ],
+          spawns: [{ x: 310, y: 340 }, { x: 690, y: 340 }]
+        },
+        {
+          id: 'cyber_city',
+          name: 'Ciudad Futurista',
+          themeTag: 'Rascacielos Neón & Hologramas',
+          skyTop: '#080a18',
+          skyBottom: '#191338',
+          accent: '#a855f7',
+          mainPlatform: { x: 200, y: 412, w: 600, h: 34, color: '#1e1b4b', topColor: '#a855f7' },
+          platforms: [
+            { x: 245, y: 298, w: 175, h: 16, oneWay: true, color: '#312e81', topColor: '#38bdf8' },
+            { x: 580, y: 298, w: 175, h: 16, oneWay: true, color: '#312e81', topColor: '#f472b6' },
+            { x: 412, y: 192, w: 176, h: 16, oneWay: true, color: '#3730a3', topColor: '#34d399' }
+          ],
+          spawns: [{ x: 330, y: 340 }, { x: 670, y: 340 }]
+        }
+      ];
+
+      const DEFAULT_KEYBINDS = {
+        left: 'KeyA',
+        right: 'KeyD',
+        up: 'KeyW',
+        down: 'KeyS',
+        jump: 'Space',
+        light: 'KeyJ',
+        heavy: 'KeyH',
+        special: 'KeyK',
+        grab: 'KeyU',
+        dodge: 'KeyL',
+        block: 'KeyO',
+        ultimate: 'KeyI'
+      };
+
+      const KEYBIND_LABELS = {
+        left: 'Mover Izquierda',
+        right: 'Mover Derecha',
+        up: 'Arriba / Subir',
+        down: 'Agacharse / Bajar',
+        jump: 'Saltar',
+        light: 'Ataque Rápido',
+        heavy: 'Fuerte / Cargar',
+        special: 'Ataque Especial',
+        grab: 'Agarrar',
+        dodge: 'Esquivar',
+        block: 'Bloquear / Contra',
+        ultimate: 'Ataque Definitivo'
+      };
+
+      const STORAGE_KEY = 'anime_smash_arena_save_v1';
+
+      // =========================================================================
+      // 2. ESTADO GLOBAL Y PERSISTENCIA
+      // =========================================================================
+      const state = {
+        screen: 'menu',
+        mode: '1v1-cpu', // '1v1-cpu' | 'local-2p' | 'training' | 'online-lobby'
+        p1CharId: 'kaelen',
+        p2CharId: 'ren',
+        stageId: 'alien_planet',
+        assignTarget: 'p1', // 'p1' | 'p2'
+        stocks: 3,
+        cpuDifficulty: 'normal', // 'casual' | 'normal' | 'aggressive'
+        timeLimit: 180,
+        roomCode: 'SMASH-7421',
+        roomConnected: false,
+        tvMode: 'auto', // 'auto' | 'on' | 'off'
+        touchMode: 'auto', // 'auto' | 'on' | 'off'
+        volume: 0.65,
+        deadzone: 0.20,
+        keybinds: Object.assign({}, DEFAULT_KEYBINDS),
+        paused: false,
+        matchOver: false,
+        listeningAction: null
+      };
+
+      function saveConfig() {
+        try {
+          const payload = {
+            p1CharId: state.p1CharId,
+            p2CharId: state.p2CharId,
+            stageId: state.stageId,
+            stocks: state.stocks,
+            cpuDifficulty: state.cpuDifficulty,
+            timeLimit: state.timeLimit,
+            tvMode: state.tvMode,
+            touchMode: state.touchMode,
+            volume: state.volume,
+            deadzone: state.deadzone,
+            keybinds: state.keybinds
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        } catch (err) {
+          // Ignorar errores de almacenamiento restringido
+        }
+      }
+
+      function loadConfig() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed.p1CharId && CHARACTERS.some(c => c.id === parsed.p1CharId)) state.p1CharId = parsed.p1CharId;
+          if (parsed.p2CharId && CHARACTERS.some(c => c.id === parsed.p2CharId)) state.p2CharId = parsed.p2CharId;
+          if (parsed.stageId && STAGES.some(s => s.id === parsed.stageId)) state.stageId = parsed.stageId;
+          if ([1, 2, 3, 5].includes(parsed.stocks)) state.stocks = parsed.stocks;
+          if (['casual', 'normal', 'aggressive'].includes(parsed.cpuDifficulty)) state.cpuDifficulty = parsed.cpuDifficulty;
+          if ([0, 120, 180, 300].includes(parsed.timeLimit)) state.timeLimit = parsed.timeLimit;
+          if (['auto', 'on', 'off'].includes(parsed.tvMode)) state.tvMode = parsed.tvMode;
+          if (['auto', 'on', 'off'].includes(parsed.touchMode)) state.touchMode = parsed.touchMode;
+          if (typeof parsed.volume === 'number') state.volume = Math.max(0, Math.min(1, parsed.volume));
+          if (typeof parsed.deadzone === 'number') state.deadzone = Math.max(0.05, Math.min(0.45, parsed.deadzone));
+          if (parsed.keybinds && typeof parsed.keybinds === 'object') {
+            state.keybinds = Object.assign({}, DEFAULT_KEYBINDS, parsed.keybinds);
+          }
+        } catch (err) {
+          // Respaldo seguro con valores por defecto
+        }
+      }
+
+      function getCharById(id) {
+        return CHARACTERS.find(c => c.id === id) || CHARACTERS[0];
+      }
+
+      function getStageById(id) {
+        return STAGES.find(s => s.id === id) || STAGES[0];
+      }
+
+      // =========================================================================
+      // 3. WEB AUDIO SYNTH SFX (SIN ARCHIVOS EXTERNOS)
+      // =========================================================================
+      let audioCtx = null;
+
+      function getAudioContext() {
+        if (state.volume <= 0.005) return null;
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        if (!audioCtx) {
+          audioCtx = new Ctx();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(function () {});
+        }
+        return audioCtx;
+      }
+
+      function playSfx(type) {
+        try {
+          const ctx = getAudioContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          const baseVol = Math.min(0.28, state.volume * 0.25);
+
+          if (type === 'jump') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(220, now);
+            osc.frequency.exponentialRampToValueAtTime(520, now + 0.12);
+            gain.gain.setValueAtTime(baseVol * 0.7, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.14);
+          } else if (type === 'light') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(340, now);
+            osc.frequency.exponentialRampToValueAtTime(150, now + 0.08);
+            gain.gain.setValueAtTime(baseVol * 0.6, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.095);
+          } else if (type === 'heavy') {
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(190, now);
+            osc.frequency.exponentialRampToValueAtTime(68, now + 0.22);
+            gain.gain.setValueAtTime(baseVol, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.24);
+          } else if (type === 'special') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(580, now);
+            osc.frequency.exponentialRampToValueAtTime(920, now + 0.16);
+            gain.gain.setValueAtTime(baseVol * 0.8, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.19);
+          } else if (type === 'ko') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(300, now);
+            osc.frequency.exponentialRampToValueAtTime(48, now + 0.45);
+            gain.gain.setValueAtTime(baseVol * 1.15, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.48);
+          } else {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(480, now);
+            osc.frequency.exponentialRampToValueAtTime(660, now + 0.05);
+            gain.gain.setValueAtTime(baseVol * 0.4, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.065);
+          }
+        } catch (err) {
+          // Ignorar errores de audio en navegadores restringidos
+        }
+      }
+
+      // =========================================================================
+      // 4. UI, NAVEGACIÓN Y TOASTS
+      // =========================================================================
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast-banner');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('opacity-0');
+        el.classList.add('opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          el.classList.remove('opacity-100');
+          el.classList.add('opacity-0');
+        }, 2100);
+      }
+
+      function applyDisplayModes() {
+        const isTv = state.tvMode === 'on' || (state.tvMode === 'auto' && window.innerWidth >= 1280);
+        document.body.classList.toggle('tv-mode', isTv);
+        const tvLabel = document.getElementById('quick-tv-label');
+        if (tvLabel) {
+          tvLabel.textContent = state.tvMode === 'on' ? 'TV: ON' : (state.tvMode === 'off' ? 'TV: OFF' : 'TV: AUTO');
+        }
+
+        const soundLabel = document.getElementById('quick-sound-label');
+        if (soundLabel) {
+          soundLabel.textContent = state.volume > 0.005 ? 'SFX ON' : 'SFX OFF';
+        }
+
+        const isTouch = state.touchMode === 'on' || (state.touchMode === 'auto' && (('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.innerWidth < 768));
+        const touchLayer = document.getElementById('touch-controls-layer');
+        if (touchLayer) {
+          const showTouch = isTouch && state.screen === 'battle' && !state.paused && !state.matchOver;
+          touchLayer.classList.toggle('hidden', !showTouch);
+        }
+      }
+
+      function updateMenuSummaries() {
+        const p1 = getCharById(state.p1CharId);
+        const p2 = getCharById(state.p2CharId);
+        const st = getStageById(state.stageId);
+
+        const s1 = document.getElementById('menu-summary-p1');
+        const s2 = document.getElementById('menu-summary-p2');
+        const sStage = document.getElementById('menu-summary-stage');
+        const sRules = document.getElementById('menu-summary-rules');
+
+        if (s1) s1.textContent = 'P1: ' + p1.name;
+        if (s2) s2.textContent = 'P2: ' + p2.name;
+        if (sStage) sStage.textContent = st.name;
+        if (sRules) sRules.textContent = state.stocks + ' Vidas · IA ' + state.cpuDifficulty.toUpperCase();
+
+        document.querySelectorAll('.mode-pill').forEach(function (btn) {
+          const active = btn.getAttribute('data-mode-select') === state.mode;
+          btn.className = 'mode-pill btn-anime px-3.5 py-2.5 rounded-2xl border text-left ' + (
+            active
+              ? 'bg-sky-500/20 border-sky-400 text-white'
+              : 'bg-slate-900/85 border-slate-700 text-slate-200'
+          );
+        });
+      }
+
+      function showScreen(name) {
+        state.screen = name;
+        document.querySelectorAll('.screen-view').forEach(function (sec) {
+          sec.classList.add('hidden');
+        });
+        const target = document.getElementById('screen-' + name);
+        if (target) {
+          target.classList.remove('hidden');
+        }
+
+        updateMenuSummaries();
+        applyDisplayModes();
+
+        if (name === 'characters') renderCharactersView();
+        if (name === 'stages') renderStagesView();
+        if (name === 'lobby') renderLobbyView();
+        if (name === 'settings') renderSettingsView();
+        if (name === 'battle') {
+          resizeCanvas();
+        }
+
+        setTimeout(function () {
+          focusFirstElement();
+        }, 35);
+      }
+
+      function renderCharactersView() {
+        const grid = document.getElementById('characters-grid');
+        const detail = document.getElementById('character-detail-card');
+        const p1Btn = document.getElementById('select-assign-p1');
+        const p2Btn = document.getElementById('select-assign-p2');
+
+        if (p1Btn && p2Btn) {
+          p1Btn.className = 'btn-anime px-4 py-2 rounded-xl text-xs sm:text-sm font-display font-bold border ' + (
+            state.assignTarget === 'p1'
+              ? 'bg-sky-500/25 border-sky-400 text-sky-200'
+              : 'bg-slate-900 border-slate-700 text-slate-300'
+          );
+          p2Btn.className = 'btn-anime px-4 py-2 rounded-xl text-xs sm:text-sm font-display font-bold border ' + (
+            state.assignTarget === 'p2'
+              ? 'bg-rose-500/25 border-rose-400 text-rose-200'
+              : 'bg-slate-900 border-slate-700 text-slate-300'
+          );
+        }
+
+        if (!grid) return;
+        grid.innerHTML = '';
+
+        CHARACTERS.forEach(function (ch) {
+          const isP1 = state.p1CharId === ch.id;
+          const isP2 = state.p2CharId === ch.id;
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.setAttribute('data-nav', 'true');
+          card.className = 'glass-panel btn-anime rounded-2xl p-4 text-left flex flex-col justify-between border ' + (
+            isP1 || isP2 ? 'border-sky-400/80' : 'border-slate-700/70 hover:border-slate-500'
+          );
+
+          const tags = [];
+          if (isP1) tags.push('<span class="px-2 py-0.5 rounded bg-sky-500/25 border border-sky-400 text-[10px] font-bold text-sky-200">P1</span>');
+          if (isP2) tags.push('<span class="px-2 py-0.5 rounded bg-rose-500/25 border border-rose-400 text-[10px] font-bold text-rose-200">P2</span>');
+
+          card.innerHTML =
+            '<div>' +
+              '<div class="flex items-center justify-between mb-3">' +
+                '<div class="w-12 h-12 rounded-2xl flex items-center justify-center font-display font-bold text-lg text-slate-950" style="background:' + ch.primary + '">' + ch.badge + '</div>' +
+                '<div class="flex gap-1">' + tags.join('') + '</div>' +
+              '</div>' +
+              '<div class="font-display font-bold text-lg text-white">' + ch.name + '</div>' +
+              '<div class="text-xs text-slate-400 mb-3">' + ch.universe + '</div>' +
+            '</div>' +
+            '<div class="space-y-1.5 text-[11px] text-slate-300">' +
+              '<div>Vel: <strong>' + ch.stats.speed + '</strong> · Fue: <strong>' + ch.stats.power + '</strong> · Peso: <strong>' + ch.stats.weight + '</strong></div>' +
+              '<div class="text-amber-300 font-medium truncate">Esp: ' + ch.specialName + '</div>' +
+            '</div>';
+
+          card.addEventListener('click', function () {
+            if (state.assignTarget === 'p1') {
+              state.p1CharId = ch.id;
+              state.assignTarget = 'p2';
+            } else {
+              state.p2CharId = ch.id;
+              state.assignTarget = 'p1';
+            }
+            saveConfig();
+            playSfx('click');
+            renderCharactersView();
+            updateMenuSummaries();
+          });
+
+          grid.appendChild(card);
+        });
+
+        if (detail) {
+          const activeChar = getCharById(state.assignTarget === 'p1' ? state.p1CharId : state.p2CharId);
+          detail.innerHTML =
+            '<div class="lg:col-span-8 space-y-1">' +
+              '<div class="text-xs uppercase tracking-wider text-sky-300 font-bold">' + activeChar.universe + '</div>' +
+              '<div class="font-display font-bold text-2xl text-white">' + activeChar.name + '</div>' +
+              '<p class="text-xs sm:text-sm text-slate-300">Especial: <strong class="text-amber-300">' + activeChar.specialName + '</strong> · Cargado: <strong class="text-sky-300">' + activeChar.chargedName + '</strong> · Definitiva (RT): <strong class="text-rose-300">' + activeChar.ultimateName + '</strong></p>' +
+            '</div>' +
+            '<div class="lg:col-span-4 grid grid-cols-3 gap-2 text-center text-xs">' +
+              '<div class="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800"><div class="text-slate-400">Velocidad</div><div class="font-display font-bold text-lg text-sky-300">' + activeChar.stats.speed + '</div></div>' +
+              '<div class="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800"><div class="text-slate-400">Fuerza</div><div class="font-display font-bold text-lg text-rose-300">' + activeChar.stats.power + '</div></div>' +
+              '<div class="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800"><div class="text-slate-400">Resistencia</div><div class="font-display font-bold text-lg text-emerald-300">' + activeChar.stats.weight + '</div></div>' +
+            '</div>';
+        }
+      }
+
+      function renderStagesView() {
+        const grid = document.getElementById('stages-grid');
+        if (!grid) return;
+        grid.innerHTML = '';
+
+        STAGES.forEach(function (st) {
+          const selected = state.stageId === st.id;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.setAttribute('data-nav', 'true');
+          btn.className = 'glass-panel btn-anime rounded-2xl p-4 text-left flex flex-col justify-between border ' + (
+            selected ? 'border-amber-400 bg-amber-400/10' : 'border-slate-700/70 hover:border-slate-500'
+          );
+
+          btn.innerHTML =
+            '<div>' +
+              '<div class="h-24 rounded-xl mb-3 flex items-end p-3 border border-white/10" style="background: linear-gradient(180deg, ' + st.skyTop + ', ' + st.skyBottom + ')">' +
+                '<span class="px-2 py-0.5 rounded bg-slate-950/75 text-[10px] font-mono text-white">' + st.platforms.length + ' plataformas flotantes</span>' +
+              '</div>' +
+              '<div class="font-display font-bold text-lg text-white">' + st.name + '</div>' +
+              '<div class="text-xs text-slate-400 mt-0.5">' + st.themeTag + '</div>' +
+            '</div>' +
+            '<div class="mt-3 text-xs font-display font-bold ' + (selected ? 'text-amber-300' : 'text-sky-300') + '">' +
+              (selected ? '✓ ESCENARIO ELEGIDO' : 'SELECCIONAR') +
+            '</div>';
+
+          btn.addEventListener('click', function () {
+            state.stageId = st.id;
+            saveConfig();
+            playSfx('click');
+            renderStagesView();
+            updateMenuSummaries();
+          });
+
+          grid.appendChild(btn);
+        });
+      }
+
+      function renderLobbyView() {
+        document.querySelectorAll('.stock-opt').forEach(function (b) {
+          const v = Number(b.getAttribute('data-stocks'));
+          b.className = 'stock-opt btn-anime py-2 rounded-xl border text-xs font-bold ' + (
+            state.stocks === v ? 'bg-amber-400/20 border-amber-400 text-amber-200' : 'bg-slate-900 border-slate-700 text-slate-300'
+          );
+        });
+
+        document.querySelectorAll('.cpu-opt').forEach(function (b) {
+          const v = b.getAttribute('data-cpu');
+          b.className = 'cpu-opt btn-anime py-2 rounded-xl border text-xs font-bold ' + (
+            state.cpuDifficulty === v ? 'bg-sky-500/20 border-sky-400 text-sky-200' : 'bg-slate-900 border-slate-700 text-slate-300'
+          );
+        });
+
+        document.querySelectorAll('.time-opt').forEach(function (b) {
+          const v = Number(b.getAttribute('data-time'));
+          b.className = 'time-opt btn-anime py-2 rounded-xl border text-xs font-bold ' + (
+            state.timeLimit === v ? 'bg-sky-500/20 border-sky-400 text-sky-200' : 'bg-slate-900 border-slate-700 text-slate-300'
+          );
+        });
+
+        const codeEl = document.getElementById('room-code-display');
+        if (codeEl) codeEl.textContent = state.roomCode;
+      }
+
+      function renderSettingsView() {
+        const volSlider = document.getElementById('slider-volume');
+        const volLabel = document.getElementById('label-volume');
+        const dzSlider = document.getElementById('slider-deadzone');
+        const dzLabel = document.getElementById('label-deadzone');
+
+        if (volSlider && volLabel) {
+          const pct = Math.round(state.volume * 100);
+          volSlider.value = String(pct);
+          volLabel.textContent = pct + '%';
+        }
+
+        if (dzSlider && dzLabel) {
+          const dzPct = Math.round(state.deadzone * 100);
+          dzSlider.value = String(dzPct);
+          dzLabel.textContent = dzPct + '%';
+        }
+
+        document.querySelectorAll('.tv-opt').forEach(function (b) {
+          const active = b.getAttribute('data-tv') === state.tvMode;
+          b.className = 'tv-opt btn-anime py-2 rounded-xl border text-xs font-bold ' + (
+            active ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : 'bg-slate-900 border-slate-700 text-slate-300'
+          );
+        });
+
+        document.querySelectorAll('.touch-opt').forEach(function (b) {
+          const active = b.getAttribute('data-touch') === state.touchMode;
+          b.className = 'touch-opt btn-anime py-2 rounded-xl border text-xs font-bold ' + (
+            active ? 'bg-sky-500/20 border-sky-400 text-sky-200' : 'bg-slate-900 border-slate-700 text-slate-300'
+          );
+        });
+
+        const list = document.getElementById('keybind-list');
+        if (list) {
+          list.innerHTML = '';
+          Object.keys(KEYBIND_LABELS).forEach(function (action) {
+            const isListening = state.listeningAction === action;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.setAttribute('data-nav', 'true');
+            btn.className = 'btn-anime px-3 py-2 rounded-xl border text-left flex items-center justify-between text-xs ' + (
+              isListening
+                ? 'bg-amber-400/20 border-amber-400 text-amber-200'
+                : 'bg-slate-950/80 border-slate-800 hover:border-slate-600 text-slate-200'
+            );
+            btn.innerHTML =
+              '<span>' + KEYBIND_LABELS[action] + '</span>' +
+              '<kbd class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-[11px] text-sky-300">' +
+                (isListening ? 'Presioná...' : state.keybinds[action]) +
+              '</kbd>';
+
+            btn.addEventListener('click', function () {
+              state.listeningAction = action;
+              const hint = document.getElementById('remap-listening-hint');
+              if (hint) hint.textContent = 'Esperando tecla para: ' + KEYBIND_LABELS[action];
+              renderSettingsView();
+            });
+
+            list.appendChild(btn);
+          });
+        }
+      }
+
+      // =========================================================================
+      // 5. ENTRADAS: TECLADO, TÁCTIL Y GAMEPAD API (XBOX SERIES S)
+      // =========================================================================
+      const keysPressed = new Set();
+      const touchHeld = new Set();
+
+      let currentFocusEl = null;
+      let navCooldown = 0;
+      let prevPadA = false;
+      let prevPadB = false;
+      let prevPadStart = false;
+
+      function getFocusableList() {
+        if (state.screen === 'battle') {
+          if (state.paused) {
+            return Array.from(document.querySelectorAll('#pause-modal button:not([disabled])')).filter(function (el) {
+              return el.offsetParent !== null;
+            });
+          }
+          if (state.matchOver) {
+            return Array.from(document.querySelectorAll('#result-modal button:not([disabled])')).filter(function (el) {
+              return el.offsetParent !== null;
+            });
+          }
+          return [];
+        }
+
+        const activeSec = document.getElementById('screen-' + state.screen);
+        const secBtns = activeSec
+          ? Array.from(activeSec.querySelectorAll('button[data-nav="true"], input[type="range"]')).filter(function (el) {
+              return el.offsetParent !== null;
+            })
+          : [];
+        const topBtns = Array.from(document.querySelectorAll('#top-bar button[data-nav="true"]')).filter(function (el) {
+          return el.offsetParent !== null;
+        });
+
+        return secBtns.concat(topBtns);
+      }
+
+      function applyFocus(el) {
+        if (currentFocusEl && currentFocusEl !== el) {
+          currentFocusEl.classList.remove('gamepad-focus');
+        }
+        currentFocusEl = el;
+        if (currentFocusEl) {
+          currentFocusEl.classList.add('gamepad-focus');
+          currentFocusEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+      }
+
+      function focusFirstElement() {
+        const list = getFocusableList();
+        if (list.length > 0) {
+          applyFocus(list[0]);
+        }
+      }
+
+      function pollGamepad() {
+        if (!navigator.getGamepads) return null;
+        const pads = navigator.getGamepads();
+        if (!pads) return null;
+
+        for (let i = 0; i < pads.length; i++) {
+          const gp = pads[i];
+          if (gp && gp.connected) {
+            const dz = state.deadzone;
+            const lx = Math.abs(gp.axes[0] || 0) > dz ? (gp.axes[0] || 0) : 0;
+            const ly = Math.abs(gp.axes[1] || 0) > dz ? (gp.axes[1] || 0) : 0;
+
+            const dpadUp = Boolean(gp.buttons[12] && gp.buttons[12].pressed);
+            const dpadDown = Boolean(gp.buttons[13] && gp.buttons[13].pressed);
+            const dpadLeft = Boolean(gp.buttons[14] && gp.buttons[14].pressed);
+            const dpadRight = Boolean(gp.buttons[15] && gp.buttons[15].pressed);
+
+            let moveX = lx;
+            if (dpadLeft) moveX = -1;
+            if (dpadRight) moveX = 1;
+
+            const ltVal = gp.buttons[6] ? (typeof gp.buttons[6].value === 'number' ? gp.buttons[6].value : (gp.buttons[6].pressed ? 1 : 0)) : 0;
+            const rtVal = gp.buttons[7] ? (typeof gp.buttons[7].value === 'number' ? gp.buttons[7].value : (gp.buttons[7].pressed ? 1 : 0)) : 0;
+
+            return {
+              index: i,
+              id: gp.id || 'Xbox Controller',
+              moveX: moveX,
+              up: ly < -0.45 || dpadUp,
+              down: ly > 0.45 || dpadDown,
+              jump: Boolean(gp.buttons[0] && gp.buttons[0].pressed), // A
+              back: Boolean(gp.buttons[1] && gp.buttons[1].pressed), // B
+              light: Boolean(gp.buttons[2] && gp.buttons[2].pressed), // X
+              heavy: Boolean(gp.buttons[3] && gp.buttons[3].pressed), // Y
+              grab: Boolean(gp.buttons[4] && gp.buttons[4].pressed), // LB
+              dodge: Boolean(gp.buttons[5] && gp.buttons[5].pressed), // RB
+              block: ltVal > 0.35, // LT
+              ultimate: rtVal > 0.35, // RT
+              start: Boolean(gp.buttons[9] && gp.buttons[9].pressed) // Menú / Start
+            };
+          }
+        }
+        return null;
+      }
+
+      function updateGamepadBadge(gp) {
+        const led = document.getElementById('gamepad-led');
+        const txt = document.getElementById('gamepad-status-text');
+        if (!led || !txt) return;
+
+        if (gp) {
+          led.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+          txt.textContent = 'Xbox Gamepad P' + (gp.index + 1) + ' Conectado';
+        } else {
+          led.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+          txt.textContent = 'Mando: Teclado / Táctil';
+        }
+      }
+
+      function handleMenuGamepadNavigation(gp, dt) {
+        if (navCooldown > 0) navCooldown = Math.max(0, navCooldown - dt);
+
+        if (!gp) {
+          prevPadA = false;
+          prevPadB = false;
+          prevPadStart = false;
+          return;
+        }
+
+        if (gp.start && !prevPadStart && state.screen === 'battle' && !state.matchOver) {
+          togglePause();
+        }
+        prevPadStart = gp.start;
+
+        const list = getFocusableList();
+        if (!list.length) return;
+        if (!currentFocusEl || !list.includes(currentFocusEl)) {
+          applyFocus(list[0]);
+        }
+
+        const idx = list.indexOf(currentFocusEl);
+        const stepDir = Math.abs(gp.moveX) > 0.55 ? Math.sign(gp.moveX) : (gp.down ? 1 : (gp.up ? -1 : 0));
+
+        if (stepDir !== 0 && navCooldown <= 0) {
+          const nextIdx = (idx + stepDir + list.length) % list.length;
+          applyFocus(list[nextIdx]);
+          navCooldown = 0.19;
+          playSfx('click');
+        }
+
+        if (gp.jump && !prevPadA && currentFocusEl) {
+          if (currentFocusEl.type === 'range') {
+            const cur = Number(currentFocusEl.value);
+            const max = Number(currentFocusEl.max || 100);
+            const step = Number(currentFocusEl.step || 5);
+            currentFocusEl.value = String(cur + step > max ? Number(currentFocusEl.min || 0) : cur + step);
+            currentFocusEl.dispatchEvent(new Event('input'));
+          } else {
+            currentFocusEl.click();
+          }
+          playSfx('click');
+        }
+
+        if (gp.back && !prevPadB && state.screen !== 'menu' && state.screen !== 'battle') {
+          showScreen('menu');
+          playSfx('click');
+        }
+
+        prevPadA = gp.jump;
+        prevPadB = gp.back;
+      }
+
+      // =========================================================================
+      // 6. MOTOR DE COMBATE 2D (FÍSICAS, % DAÑO, EMPUJE, KO, IA, PARTÍCULAS)
+      // =========================================================================
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d');
+
+      const WORLD_W = 1000;
+      const WORLD_H = 560;
+      const BLAST_LEFT = -140;
+      const BLAST_RIGHT = WORLD_W + 140;
+      const BLAST_TOP = -170;
+      const BLAST_BOTTOM = WORLD_H + 150;
+
+      const battle = {
+        fighters: [],
+        projectiles: [],
+        particles: [],
+        floatingTexts: [],
+        timeRemaining: 180,
+        shakeTimer: 0,
+        shakeIntensity: 0,
+        hitstopTimer: 0,
+        maxDamageDealt: 0,
+        kosScored: 0,
+        winnerText: '',
+        subtitleText: '',
+        prevP1Jump: false,
+        prevP1Light: false,
+        prevP1Heavy: false,
+        prevP1Special: false,
+        prevP1Grab: false,
+        prevP1Dodge: false,
+        prevP1Ult: false,
+        prevP2Jump: false,
+        prevP2Light: false,
+        prevP2Heavy: false,
+        prevP2Special: false,
+        prevP2Grab: false,
+        prevP2Dodge: false,
+        prevP2Ult: false
+      };
+
+      function resizeCanvas() {
+        if (!canvas || !canvas.parentElement) return;
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(320, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(240, Math.floor(rect.height * dpr));
+      }
+
+      function createFighter(charId, slotIndex, isCPU) {
+        const ch = getCharById(charId);
+        const st = getStageById(state.stageId);
+        const sp = st.spawns[slotIndex] || { x: slotIndex === 0 ? 330 : 670, y: 340 };
+
+        return {
+          slot: slotIndex,
+          charId: ch.id,
+          name: ch.name,
+          badge: ch.badge,
+          primary: ch.primary,
+          secondary: ch.secondary,
+          accent: ch.accent,
+          isCPU: Boolean(isCPU),
+          x: sp.x,
+          y: sp.y,
+          vx: 0,
+          vy: 0,
+          w: 36,
+          h: 64,
+          facing: slotIndex === 0 ? 1 : -1,
+          grounded: false,
+          dropThrough: 0,
+          jumpsLeft: 2,
+          recoveryUsed: false,
+          percent: 0,
+          stocks: state.mode === 'training' ? 99 : state.stocks,
+          ultMeter: 0,
+          hitstun: 0,
+          attackTimer: 0,
+          attackCooldown: 0,
+          charging: false,
+          chargeTime: 0,
+          shielding: false,
+          parryWindow: 0,
+          dodgeTimer: 0,
+          invulnTimer: 0.6,
+          grabCooldown: 0,
+          stats: ch.stats,
+          moveSpeed: ch.moveSpeed,
+          jumpForce: ch.jumpForce,
+          doubleJumpForce: ch.doubleJumpForce,
+          recoveryUp: ch.recoveryUp,
+          recoveryDash: ch.recoveryDash,
+          specialName: ch.specialName,
+          chargedName: ch.chargedName,
+          ultimateName: ch.ultimateName,
+          hitbox: null,
+          aiTimer: 0,
+          aiDir: 0,
+          aiWantJump: false
+        };
+      }
+
+      function addParticle(x, y, vx, vy, size, color, life) {
+        battle.particles.push({
+          x: x,
+          y: y,
+          vx: vx,
+          vy: vy,
+          size: size,
+          color: color,
+          life: life,
+          maxLife: life
+        });
+      }
+
+      function spawnBurst(x, y, color, count, speed) {
+        for (let i = 0; i < count; i++) {
+          const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+          const spd = speed * (0.4 + Math.random() * 0.75);
+          addParticle(x, y, Math.cos(ang) * spd, Math.sin(ang) * spd, 3 + Math.random() * 4, color, 0.28 + Math.random() * 0.25);
+        }
+      }
+
+      function addPopup(x, y, text, color) {
+        battle.floatingTexts.push({
+          x: x,
+          y: y,
+          vy: -55,
+          text: text,
+          color: color || '#ffffff',
+          life: 0.75
+        });
+      }
+
+      function startMatch() {
+        state.paused = false;
+        state.matchOver = false;
+        document.getElementById('pause-modal').classList.add('hidden');
+        document.getElementById('result-modal').classList.add('hidden');
+
+        const p2IsCPU = state.mode !== 'local-2p';
+        const f1 = createFighter(state.p1CharId, 0, false);
+        const f2 = createFighter(state.p2CharId, 1, p2IsCPU);
+
+        battle.fighters = [f1, f2];
+        battle.projectiles = [];
+        battle.particles = [];
+        battle.floatingTexts = [];
+        battle.timeRemaining = state.mode === 'training' ? 0 : state.timeLimit;
+        battle.shakeTimer = 0;
+        battle.shakeIntensity = 0;
+        battle.hitstopTimer = 0;
+        battle.maxDamageDealt = 0;
+        battle.kosScored = 0;
+        battle.winnerText = '';
+        battle.subtitleText = '';
+
+        const modeLabel = document.getElementById('hud-mode-label');
+        if (modeLabel) {
+          const mapNames = {
+            '1v1-cpu': '1P VS CPU',
+            'local-2p': 'MULTIJUGADOR LOCAL 2P',
+            'training': 'MODO ENTRENAMIENTO',
+            'online-lobby': 'SALA ONLINE · ' + state.roomCode
+          };
+          modeLabel.textContent = mapNames[state.mode] || 'COMBATE';
+        }
+
+        const p1Badge = document.getElementById('hud-p1-badge');
+        const p2Badge = document.getElementById('hud-p2-badge');
+        const p1Name = document.getElementById('hud-p1-name');
+        const p2Name = document.getElementById('hud-p2-name');
+        if (p1Badge) p1Badge.textContent = f1.badge;
+        if (p2Badge) p2Badge.textContent = f2.badge;
+        if (p1Name) p1Name.textContent = f1.name.toUpperCase();
+        if (p2Name) p2Name.textContent = f2.name.toUpperCase();
+
+        showScreen('battle');
+        playSfx('special');
+      }
+
+      function togglePause() {
+        if (state.screen !== 'battle' || state.matchOver) return;
+        state.paused = !state.paused;
+        document.getElementById('pause-modal').classList.toggle('hidden', !state.paused);
+        applyDisplayModes();
+        setTimeout(function () {
+          focusFirstElement();
+        }, 30);
+      }
+
+      function executeAttack(fighter, kind) {
+        if (!fighter || fighter.hitstun > 0 || fighter.attackCooldown > 0 || fighter.dodgeTimer > 0) return;
+
+        fighter.shielding = false;
+        const dir = fighter.facing || 1;
+
+        if (kind === 'light') {
+          fighter.attackTimer = 0.16;
+          fighter.attackCooldown = 0.24;
+          fighter.vx = dir * 130;
+          fighter.hitbox = {
+            x: fighter.x + dir * 24,
+            y: fighter.y - 34,
+            w: 44,
+            h: 34,
+            damage: 7,
+            knockback: 180,
+            angleX: dir * 0.85,
+            angleY: -0.52,
+            hitstun: 0.19,
+            color: fighter.primary,
+            label: ''
+          };
+          playSfx('light');
+        } else if (kind === 'heavy_release') {
+          const mult = 1 + Math.min(0.85, fighter.chargeTime * 0.9);
+          fighter.charging = false;
+          fighter.chargeTime = 0;
+          fighter.attackTimer = 0.24;
+          fighter.attackCooldown = 0.38;
+          fighter.vx = dir * 230;
+          fighter.hitbox = {
+            x: fighter.x + dir * 32,
+            y: fighter.y - 38,
+            w: 58,
+            h: 44,
+            damage: Math.round(14 * mult),
+            knockback: 280 * mult,
+            angleX: dir * 0.76,
+            angleY: -0.65,
+            hitstun: 0.28,
+            color: fighter.secondary,
+            label: fighter.chargedName
+          };
+          spawnBurst(fighter.x + dir * 26, fighter.y - 32, fighter.secondary, 8, 190);
+          playSfx('heavy');
+        } else if (kind === 'special') {
+          fighter.attackTimer = 0.22;
+          fighter.attackCooldown = 0.44;
+          if (!fighter.grounded && !fighter.recoveryUsed && fighter.y > 260) {
+            fighter.recoveryUsed = true;
+            fighter.vy = -fighter.recoveryUp;
+            fighter.vx = dir * fighter.recoveryDash;
+            fighter.invulnTimer = Math.max(fighter.invulnTimer, 0.25);
+            spawnBurst(fighter.x, fighter.y, fighter.primary, 12, 210);
+            addPopup(fighter.x, fighter.y - 54, '¡Recuperación!', fighter.primary);
+          } else {
+            battle.projectiles.push({
+              ownerSlot: fighter.slot,
+              x: fighter.x + dir * 26,
+              y: fighter.y - 34,
+              vx: dir * 560,
+              vy: 0,
+              radius: 13,
+              damage: 11,
+              knockback: 230,
+              hitstun: 0.23,
+              color: fighter.primary,
+              life: 1.15
+            });
+            addPopup(fighter.x, fighter.y - 54, fighter.specialName, fighter.primary);
+          }
+          playSfx('special');
+        } else if (kind === 'grab') {
+          if (fighter.grabCooldown > 0) return;
+          fighter.grabCooldown = 0.55;
+          fighter.attackTimer = 0.18;
+          fighter.attackCooldown = 0.30;
+          fighter.hitbox = {
+            x: fighter.x + dir * 24,
+            y: fighter.y - 32,
+            w: 40,
+            h: 36,
+            damage: 9,
+            knockback: 245,
+            angleX: dir * 0.68,
+            angleY: -0.73,
+            hitstun: 0.25,
+            color: '#c084fc',
+            label: '¡Agarre!'
+          };
+          playSfx('light');
+        } else if (kind === 'ultimate') {
+          if (fighter.ultMeter < 100) {
+            addPopup(fighter.x, fighter.y - 56, 'Definitiva ' + Math.floor(fighter.ultMeter) + '%', '#cbd5e1');
+            return;
+          }
+          fighter.ultMeter = 0;
+          fighter.invulnTimer = Math.max(fighter.invulnTimer, 0.4);
+          fighter.attackTimer = 0.32;
+          fighter.attackCooldown = 0.36;
+          fighter.hitbox = {
+            x: fighter.x + dir * 46,
+            y: fighter.y - 36,
+            w: 115,
+            h: 74,
+            damage: 25,
+            knockback: 420,
+            angleX: dir * 0.82,
+            angleY: -0.57,
+            hitstun: 0.38,
+            color: '#fbbf24',
+            label: fighter.ultimateName
+          };
+          spawnBurst(fighter.x + dir * 32, fighter.y - 32, '#fbbf24', 22, 340);
+          addPopup(fighter.x, fighter.y - 76, fighter.ultimateName, '#fbbf24');
+          playSfx('heavy');
+        }
+      }
+
+      function applyHit(attacker, defender, hit) {
+        if (!defender || defender.invulnTimer > 0 || defender.dodgeTimer > 0) return;
+
+        if (attacker) {
+          attacker.ultMeter = Math.min(100, attacker.ultMeter + hit.damage * 1.6);
+        }
+        defender.ultMeter = Math.min(100, defender.ultMeter + hit.damage * 0.9);
+
+        if (defender.shielding) {
+          if (defender.parryWindow > 0 && attacker) {
+            defender.parryWindow = 0;
+            attacker.hitstun = 0.34;
+            attacker.vx = (attacker.x < defender.x ? -1 : 1) * 260;
+            addPopup(defender.x, defender.y - 60, '¡CONTRAATAQUE!', '#34d399');
+            spawnBurst(defender.x, defender.y - 30, '#34d399', 14, 240);
+            playSfx('special');
+            return;
+          }
+          defender.percent += Math.max(1, Math.round(hit.damage * 0.2));
+          defender.vx = (hit.angleX >= 0 ? 1 : -1) * 90;
+          addPopup(defender.x, defender.y - 52, 'BLOQUEO', '#38bdf8');
+          spawnBurst(defender.x, defender.y - 30, '#38bdf8', 6, 130);
+          playSfx('light');
+          return;
+        }
+
+        if (state.mode !== 'training') {
+          defender.percent += hit.damage;
+        }
+        if (attacker && attacker.slot === 0) {
+          battle.maxDamageDealt = Math.max(battle.maxDamageDealt, Math.round(defender.percent));
+        }
+
+        // Escalado de empuje según porcentaje de daño acumulado y peso del rival
+        const weightFactor = 100 / Math.max(70, defender.stats.weight);
+        const pctScale = 1 + (defender.percent / 42);
+        const totalKnockback = hit.knockback * pctScale * weightFactor;
+
+        defender.vx = hit.angleX * totalKnockback;
+        defender.vy = hit.angleY * totalKnockback;
+        defender.grounded = false;
+        defender.hitstun = hit.hitstun + Math.min(0.25, defender.percent * 0.0015);
+        defender.charging = false;
+
+        battle.hitstopTimer = hit.damage >= 18 ? 0.065 : 0.035;
+        battle.shakeTimer = hit.damage >= 18 ? 0.22 : 0.11;
+        battle.shakeIntensity = hit.damage >= 18 ? 11 : 5;
+
+        spawnBurst(defender.x, defender.y - 30, hit.color || '#fb7185', hit.damage >= 18 ? 16 : 9, 250);
+        addPopup(defender.x, defender.y - 58, hit.label ? hit.label : ('-' + hit.damage + '%'), hit.color || '#fde047');
+        playSfx(hit.damage >= 18 ? 'heavy' : 'light');
+      }
+
+      function applyFighterControls(fighter, inp, prev, dt) {
+        if (!fighter) return;
+
+        if (fighter.hitstun > 0) {
+          fighter.charging = false;
+          return;
+        }
+
+        let moveAxis = 0;
+        if (inp.left) moveAxis -= 1;
+        if (inp.right) moveAxis += 1;
+        if (typeof inp.analogX === 'number' && Math.abs(inp.analogX) > 0.15) {
+          moveAxis = inp.analogX;
+        }
+
+        if (Math.abs(moveAxis) > 0.05 && !fighter.shielding) {
+          fighter.vx = moveAxis * fighter.moveSpeed;
+          if (!fighter.charging) {
+            fighter.facing = moveAxis > 0 ? 1 : -1;
+          }
+        }
+
+        if (inp.down && fighter.grounded) {
+          fighter.dropThrough = 0.22;
+        }
+
+        const jumpJustPressed = (inp.jump && !prev.jump) || (inp.up && fighter.grounded && fighter.vy >= 0);
+        if (jumpJustPressed) {
+          if (fighter.grounded) {
+            fighter.vy = -fighter.jumpForce;
+            fighter.grounded = false;
+            fighter.jumpsLeft = 1;
+            playSfx('jump');
+          } else if (fighter.jumpsLeft > 0) {
+            fighter.vy = -fighter.doubleJumpForce;
+            fighter.jumpsLeft -= 1;
+            playSfx('jump');
+          }
+        }
+
+        if (inp.dodge && !prev.dodge && fighter.dodgeTimer <= 0 && fighter.attackCooldown <= 0) {
+          const dodgeDir = Math.abs(moveAxis) > 0.1 ? Math.sign(moveAxis) : fighter.facing;
+          fighter.dodgeTimer = 0.20;
+          fighter.invulnTimer = Math.max(fighter.invulnTimer, 0.24);
+          fighter.attackCooldown = 0.44;
+          fighter.vx = dodgeDir * fighter.moveSpeed * 1.45;
+          fighter.vy = 0;
+          playSfx('jump');
+        }
+
+        if (inp.block && fighter.grounded) {
+          if (!fighter.shielding) {
+            fighter.parryWindow = 0.22;
+          }
+          fighter.shielding = true;
+        } else {
+          fighter.shielding = false;
+        }
+
+        if (inp.light && !prev.light) {
+          executeAttack(fighter, 'light');
+        }
+
+        if (inp.heavy) {
+          fighter.charging = true;
+          fighter.chargeTime = Math.min(1.2, fighter.chargeTime + dt);
+        } else if (fighter.charging) {
+          executeAttack(fighter, 'heavy_release');
+        }
+
+        if (inp.special && !prev.special) {
+          executeAttack(fighter, 'special');
+        }
+
+        if (inp.grab && !prev.grab) {
+          executeAttack(fighter, 'grab');
+        }
+
+        if (inp.ultimate && !prev.ultimate) {
+          executeAttack(fighter, 'ultimate');
+        }
+      }
+
+      function computeCpuInput(cpu, target, dt) {
+        cpu.aiTimer -= dt;
+        const dx = target.x - cpu.x;
+        const dy = target.y - cpu.y;
+        const dist = Math.abs(dx);
+
+        if (cpu.aiTimer <= 0) {
+          const reactTime = state.cpuDifficulty === 'aggressive' ? 0.18 : (state.cpuDifficulty === 'casual' ? 0.45 : 0.28);
+          cpu.aiTimer = reactTime;
+
+          // Recuperación si cae debajo de la plataforma principal
+          if (cpu.y > 430 || cpu.x < 190 || cpu.x > 810) {
+            cpu.aiDir = cpu.x < 500 ? 1 : -1;
+            cpu.aiWantJump = true;
+          } else {
+            cpu.aiDir = Math.abs(dx) > 25 ? Math.sign(dx) : 0;
+            cpu.aiWantJump = dy < -75 && Math.random() < 0.55;
+          }
+        }
+
+        const aggroChance = state.cpuDifficulty === 'aggressive' ? 0.14 : (state.cpuDifficulty === 'casual' ? 0.03 : 0.08);
+        const roll = Math.random();
+
+        return {
+          left: cpu.aiDir < -0.2,
+          right: cpu.aiDir > 0.2,
+          up: cpu.aiWantJump,
+          down: dy > 95 && cpu.grounded,
+          analogX: cpu.aiDir,
+          jump: cpu.aiWantJump,
+          light: dist < 68 && roll < aggroChance,
+          heavy: dist < 85 && roll > 0.94,
+          special: (dist > 140 || cpu.y > 435) && roll < aggroChance * 0.85,
+          grab: dist < 48 && roll > 0.96,
+          dodge: dist < 65 && target.attackTimer > 0 && Math.random() < 0.25,
+          block: dist < 70 && target.attackTimer > 0 && Math.random() < 0.25,
+          ultimate: cpu.ultMeter >= 100 && dist < 130
+        };
+      }
+
+      function finishMatch(winner, reasonText) {
+        if (state.matchOver) return;
+        state.matchOver = true;
+        applyDisplayModes();
+
+        const titleEl = document.getElementById('result-winner-title');
+        const subEl = document.getElementById('result-subtitle');
+        const kosEl = document.getElementById('result-kos');
+        const dmgEl = document.getElementById('result-max-dmg');
+
+        if (titleEl) {
+          titleEl.textContent = winner ? ('¡' + winner.name.toUpperCase() + ' GANA!') : '¡TIEMPO AGOTADO!';
+        }
+        if (subEl) {
+          subEl.textContent = reasonText || 'Combate finalizado';
+        }
+        if (kosEl) {
+          kosEl.textContent = String(battle.kosScored);
+        }
+        if (dmgEl) {
+          dmgEl.textContent = String(battle.maxDamageDealt) + '%';
+        }
+
+        document.getElementById('result-modal').classList.remove('hidden');
+        setTimeout(function () {
+          focusFirstElement();
+        }, 40);
+      }
+
+      function stepBattle(dt, gp) {
+        if (state.screen !== 'battle' || state.paused || state.matchOver) return;
+
+        if (battle.hitstopTimer > 0) {
+          battle.hitstopTimer = Math.max(0, battle.hitstopTimer - dt);
+          return;
+        }
+
+        if (battle.shakeTimer > 0) {
+          battle.shakeTimer = Math.max(0, battle.shakeTimer - dt);
+        }
+
+        if (battle.timeRemaining > 0) {
+          battle.timeRemaining = Math.max(0, battle.timeRemaining - dt);
+          if (battle.timeRemaining <= 0) {
+            const f1 = battle.fighters[0];
+            const f2 = battle.fighters[1];
+            const win = f1 && f2 ? (f1.stocks > f2.stocks ? f1 : (f2.stocks > f1.stocks ? f2 : (f1.percent <= f2.percent ? f1 : f2))) : f1;
+            finishMatch(win, 'Victoria por decisión de vidas y porcentaje');
+            return;
+          }
+        }
+
+        const f1 = battle.fighters[0];
+        const f2 = battle.fighters[1];
+        if (!f1 || !f2) return;
+
+        const kb = state.keybinds;
+        const p1Inp = {
+          left: keysPressed.has(kb.left) || touchHeld.has('left') || (gp && gp.moveX < -0.2),
+          right: keysPressed.has(kb.right) || touchHeld.has('right') || (gp && gp.moveX > 0.2),
+          up: keysPressed.has(kb.up) || touchHeld.has('up') || Boolean(gp && gp.up),
+          down: keysPressed.has(kb.down) || touchHeld.has('down') || Boolean(gp && gp.down),
+          analogX: gp && Math.abs(gp.moveX) > 0.2 ? gp.moveX : null,
+          jump: keysPressed.has(kb.jump) || touchHeld.has('jump') || Boolean(gp && gp.jump),
+          light: keysPressed.has(kb.light) || touchHeld.has('light') || Boolean(gp && gp.light),
+          heavy: keysPressed.has(kb.heavy) || touchHeld.has('heavy') || Boolean(gp && gp.heavy),
+          special: keysPressed.has(kb.special) || touchHeld.has('special') || Boolean(gp && gp.special),
+          grab: keysPressed.has(kb.grab) || Boolean(gp && gp.grab),
+          dodge: keysPressed.has(kb.dodge) || touchHeld.has('dodge') || Boolean(gp && gp.dodge),
+          block: keysPressed.has(kb.block) || touchHeld.has('block') || Boolean(gp && gp.block),
+          ultimate: keysPressed.has(kb.ultimate) || Boolean(gp && gp.ultimate)
+        };
+
+        const p1Prev = {
+          jump: battle.prevP1Jump,
+          light: battle.prevP1Light,
+          heavy: battle.prevP1Heavy,
+          special: battle.prevP1Special,
+          grab: battle.prevP1Grab,
+          dodge: battle.prevP1Dodge,
+          ultimate: battle.prevP1Ult
+        };
+
+        applyFighterControls(f1, p1Inp, p1Prev, dt);
+
+        battle.prevP1Jump = p1Inp.jump;
+        battle.prevP1Light = p1Inp.light;
+        battle.prevP1Heavy = p1Inp.heavy;
+        battle.prevP1Special = p1Inp.special;
+        battle.prevP1Grab = p1Inp.grab;
+        battle.prevP1Dodge = p1Inp.dodge;
+        battle.prevP1Ult = p1Inp.ultimate;
+
+        if (f2.isCPU) {
+          const cpuInp = computeCpuInput(f2, f1, dt);
+          const p2Prev = {
+            jump: battle.prevP2Jump,
+            light: battle.prevP2Light,
+            heavy: battle.prevP2Heavy,
+            special: battle.prevP2Special,
+            grab: battle.prevP2Grab,
+            dodge: battle.prevP2Dodge,
+            ultimate: battle.prevP2Ult
+          };
+          applyFighterControls(f2, cpuInp, p2Prev, dt);
+          battle.prevP2Jump = cpuInp.jump;
+          battle.prevP2Light = cpuInp.light;
+          battle.prevP2Heavy = cpuInp.heavy;
+          battle.prevP2Special = cpuInp.special;
+          battle.prevP2Grab = cpuInp.grab;
+          battle.prevP2Dodge = cpuInp.dodge;
+          battle.prevP2Ult = cpuInp.ultimate;
+        } else {
+          const p2Inp = {
+            left: keysPressed.has('ArrowLeft'),
+            right: keysPressed.has('ArrowRight'),
+            up: keysPressed.has('ArrowUp'),
+            down: keysPressed.has('ArrowDown'),
+            analogX: null,
+            jump: keysPressed.has('Numpad0') || keysPressed.has('Slash'),
+            light: keysPressed.has('Numpad1') || keysPressed.has('Period'),
+            heavy: keysPressed.has('Numpad2') || keysPressed.has('Comma'),
+            special: keysPressed.has('Numpad3') || keysPressed.has('KeyM'),
+            grab: false,
+            dodge: false,
+            block: false,
+            ultimate: false
+          };
+          const p2Prev = {
+            jump: battle.prevP2Jump,
+            light: battle.prevP2Light,
+            heavy: battle.prevP2Heavy,
+            special: battle.prevP2Special,
+            grab: false,
+            dodge: false,
+            ultimate: false
+          };
+          applyFighterControls(f2, p2Inp, p2Prev, dt);
+          battle.prevP2Jump = p2Inp.jump;
+          battle.prevP2Light = p2Inp.light;
+          battle.prevP2Heavy = p2Inp.heavy;
+          battle.prevP2Special = p2Inp.special;
+        }
+
+        const st = getStageById(state.stageId);
+        const gravity = 1580;
+
+        battle.fighters.forEach(function (f) {
+          if (f.hitstun > 0) f.hitstun = Math.max(0, f.hitstun - dt);
+          if (f.attackTimer > 0) {
+            f.attackTimer = Math.max(0, f.attackTimer - dt);
+            if (f.attackTimer <= 0) f.hitbox = null;
+          }
+          if (f.attackCooldown > 0) f.attackCooldown = Math.max(0, f.attackCooldown - dt);
+          if (f.dodgeTimer > 0) f.dodgeTimer = Math.max(0, f.dodgeTimer - dt);
+          if (f.invulnTimer > 0) f.invulnTimer = Math.max(0, f.invulnTimer - dt);
+          if (f.grabCooldown > 0) f.grabCooldown = Math.max(0, f.grabCooldown - dt);
+          if (f.parryWindow > 0) f.parryWindow = Math.max(0, f.parryWindow - dt);
+          if (f.dropThrough > 0) f.dropThrough = Math.max(0, f.dropThrough - dt);
+
+          const prevY = f.y;
+          f.vy += gravity * dt;
+          f.x += f.vx * dt;
+          f.y += f.vy * dt;
+
+          const friction = f.grounded ? 0.80 : 0.96;
+          f.vx *= Math.pow(friction, dt * 60);
+
+          f.grounded = false;
+
+          // Plataforma principal sólida
+          const mp = st.mainPlatform;
+          if (f.vy >= 0 && prevY <= mp.y + 4 && f.y >= mp.y && f.x + f.w * 0.45 >= mp.x && f.x - f.w * 0.45 <= mp.x + mp.w) {
+            f.y = mp.y;
+            f.vy = 0;
+            f.grounded = true;
+            f.jumpsLeft = 2;
+            f.recoveryUsed = false;
+          }
+
+          // Plataformas flotantes (one-way)
+          if (f.dropThrough <= 0 && f.vy >= 0) {
+            for (let i = 0; i < st.platforms.length; i++) {
+              const plat = st.platforms[i];
+              if (prevY <= plat.y + 4 && f.y >= plat.y && f.x + f.w * 0.42 >= plat.x && f.x - f.w * 0.42 <= plat.x + plat.w) {
+                f.y = plat.y;
+                f.vy = 0;
+                f.grounded = true;
+                f.jumpsLeft = 2;
+                f.recoveryUsed = false;
+                break;
+              }
+            }
+          }
+
+          // Colisión de hitbox cuerpo a cuerpo
+          if (f.hitbox) {
+            battle.fighters.forEach(function (other) {
+              if (other.slot === f.slot) return;
+              const hb = f.hitbox;
+              const oLeft = other.x - other.w * 0.5;
+              const oRight = other.x + other.w * 0.5;
+              const oTop = other.y - other.h;
+              const oBottom = other.y;
+
+              const hLeft = hb.x - hb.w * 0.5;
+              const hRight = hb.x + hb.w * 0.5;
+              const hTop = hb.y - hb.h * 0.5;
+              const hBottom = hb.y + hb.h * 0.5;
+
+              if (hRight >= oLeft && hLeft <= oRight && hBottom >= oTop && hTop <= oBottom) {
+                applyHit(f, other, hb);
+                f.hitbox = null;
+              }
+            });
+          }
+
+          // Zona límite (Blast Zones) -> KO
+          if (f.x < BLAST_LEFT || f.x > BLAST_RIGHT || f.y < BLAST_TOP || f.y > BLAST_BOTTOM) {
+            spawnBurst(
+              Math.max(30, Math.min(WORLD_W - 30, f.x)),
+              Math.max(30, Math.min(WORLD_H - 30, f.y)),
+              f.primary,
+              24,
+              360
+            );
+            playSfx('ko');
+
+            if (f.slot === 1) {
+              battle.kosScored += 1;
+            }
+
+            if (state.mode === 'training') {
+              const sp = st.spawns[f.slot] || { x: 500, y: 260 };
+              f.x = sp.x;
+              f.y = sp.y;
+              f.vx = 0;
+              f.vy = 0;
+              f.percent = 0;
+              f.jumpsLeft = 2;
+              f.recoveryUsed = false;
+              f.invulnTimer = 0.8;
+              addPopup(f.x, f.y - 60, '¡KO! (Entrenamiento)', '#38bdf8');
+            } else {
+              f.stocks = Math.max(0, f.stocks - 1);
+              if (f.stocks <= 0) {
+                const winner = battle.fighters.find(function (cand) {
+                  return cand.slot !== f.slot;
+                });
+                finishMatch(winner, f.name + ' salió de la zona límite');
+              } else {
+                const sp = st.spawns[f.slot] || { x: 500, y: 260 };
+                f.x = sp.x;
+                f.y = sp.y;
+                f.vx = 0;
+                f.vy = 0;
+                f.percent = 0;
+                f.jumpsLeft = 2;
+                f.recoveryUsed = false;
+                f.invulnTimer = 1.1;
+                addPopup(WORLD_W * 0.5, 130, '¡KO! ' + f.name, '#fb7185');
+              }
+            }
+          }
+        });
+
+        // Proyectiles especiales
+        for (let i = battle.projectiles.length - 1; i >= 0; i--) {
+          const pr = battle.projectiles[i];
+          pr.x += pr.vx * dt;
+          pr.y += pr.vy * dt;
+          pr.life -= dt;
+
+          let consumed = pr.life <= 0 || pr.x < -80 || pr.x > WORLD_W + 80;
+          if (!consumed) {
+            for (let j = 0; j < battle.fighters.length; j++) {
+              const target = battle.fighters[j];
+              if (target.slot === pr.ownerSlot) continue;
+              const dx = Math.abs(target.x - pr.x);
+              const dy = Math.abs((target.y - target.h * 0.5) - pr.y);
+              if (dx <= target.w * 0.65 + pr.radius && dy <= target.h * 0.55 + pr.radius) {
+                const owner = battle.fighters[pr.ownerSlot] || null;
+                applyHit(owner, target, {
+                  damage: pr.damage,
+                  knockback: pr.knockback,
+                  angleX: Math.sign(pr.vx || 1) * 0.82,
+                  angleY: -0.57,
+                  hitstun: pr.hitstun,
+                  color: pr.color,
+                  label: ''
+                });
+                consumed = true;
+                break;
+              }
+            }
+          }
+
+          if (consumed) {
+            battle.projectiles.splice(i, 1);
+          }
+        }
+
+        // Partículas
+        for (let p = battle.particles.length - 1; p >= 0; p--) {
+          const pt = battle.particles[p];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) {
+            battle.particles.splice(p, 1);
+          }
+        }
+
+        // Textos flotantes
+        for (let t = battle.floatingTexts.length - 1; t >= 0; t--) {
+          const ft = battle.floatingTexts[t];
+          ft.y += ft.vy * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) {
+            battle.floatingTexts.splice(t, 1);
+          }
+        }
+
+        // Actualizar HUD
+        const p1Pct = document.getElementById('hud-p1-percent');
+        const p2Pct = document.getElementById('hud-p2-percent');
+        const p1Stocks = document.getElementById('hud-p1-stocks');
+        const p2Stocks = document.getElementById('hud-p2-stocks');
+        const p1Ult = document.getElementById('hud-p1-ult');
+        const p2Ult = document.getElementById('hud-p2-ult');
+        const timerEl = document.getElementById('hud-timer');
+
+        if (p1Pct) {
+          p1Pct.textContent = Math.floor(f1.percent) + '%';
+          p1Pct.style.color = f1.percent >= 110 ? '#fb7185' : (f1.percent >= 60 ? '#fbbf24' : '#ffffff');
+        }
+        if (p2Pct) {
+          p2Pct.textContent = Math.floor(f2.percent) + '%';
+          p2Pct.style.color = f2.percent >= 110 ? '#fb7185' : (f2.percent >= 60 ? '#fbbf24' : '#ffffff');
+        }
+        if (p1Stocks) {
+          p1Stocks.textContent = state.mode === 'training' ? '∞' : '❤️'.repeat(Math.max(0, f1.stocks));
+        }
+        if (p2Stocks) {
+          p2Stocks.textContent = state.mode === 'training' ? '∞' : '❤️'.repeat(Math.max(0, f2.stocks));
+        }
+        if (p1Ult) {
+          p1Ult.style.width = Math.min(100, Math.max(0, f1.ultMeter)) + '%';
+        }
+        if (p2Ult) {
+          p2Ult.style.width = Math.min(100, Math.max(0, f2.ultMeter)) + '%';
+        }
+        if (timerEl) {
+          if (state.mode === 'training' || state.timeLimit === 0) {
+            timerEl.textContent = '∞';
+          } else {
+            const totalSec = Math.ceil(battle.timeRemaining);
+            const mins = Math.floor(totalSec / 60);
+            const secs = totalSec % 60;
+            timerEl.textContent = String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+          }
+        }
+      }
+
+      function renderBattle(timeSec) {
+        if (!canvas || !ctx) return;
+        const scaleX = canvas.width / WORLD_W;
+        const scaleY = canvas.height / WORLD_H;
+
+        ctx.save();
+        ctx.scale(scaleX, scaleY);
+
+        if (battle.shakeTimer > 0) {
+          const sx = (Math.random() - 0.5) * battle.shakeIntensity * 2;
+          const sy = (Math.random() - 0.5) * battle.shakeIntensity * 2;
+          ctx.translate(sx, sy);
+        }
+
+        const st = getStageById(state.stageId);
+
+        // Fondo dinámico del escenario
+        const grad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+        grad.addColorStop(0, st.skyTop);
+        grad.addColorStop(1, st.skyBottom);
+        ctx.fillStyle = grad;
+        ctx.fillRect(-20, -20, WORLD_W + 40, WORLD_H + 40);
+
+        // Elementos ambientales animados
+        ctx.fillStyle = st.accent;
+        for (let i = 0; i < 14; i++) {
+          const px = ((i * 87 + timeSec * (14 + (i % 4) * 5)) % (WORLD_W + 60)) - 30;
+          const py = 65 + ((i * 53) % 250) + Math.sin(timeSec * 2 + i) * 8;
+          ctx.globalAlpha = 0.25;
+          ctx.beginPath();
+          ctx.arc(px, py, 3 + (i % 3) * 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Plataforma principal
+        const mp = st.mainPlatform;
+        ctx.fillStyle = mp.color;
+        ctx.fillRect(mp.x, mp.y, mp.w, mp.h);
+        ctx.fillStyle = mp.topColor;
+        ctx.fillRect(mp.x, mp.y, mp.w, 6);
+
+        // Plataformas flotantes
+        st.platforms.forEach(function (plat) {
+          ctx.fillStyle = plat.color;
+          ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+          ctx.fillStyle = plat.topColor;
+          ctx.fillRect(plat.x, plat.y, plat.w, 4);
+        });
+
+        // Luchadores
+        battle.fighters.forEach(function (f) {
+          ctx.save();
+          if (f.invulnTimer > 0 && Math.floor(timeSec * 20) % 2 === 0) {
+            ctx.globalAlpha = 0.55;
+          }
+
+          // Sombra en suelo si está cerca
+          ctx.fillStyle = 'rgba(0,0,0,0.35)';
+          ctx.beginPath();
+          ctx.ellipse(f.x, f.y + 2, f.w * 0.55, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Cuerpo estilizado anime
+          ctx.fillStyle = f.primary;
+          ctx.beginPath();
+          ctx.roundRect(f.x - f.w * 0.5, f.y - f.h + 14, f.w, f.h - 14, 10);
+          ctx.fill();
+
+          // Cabeza + banda/mechón direccional
+          ctx.fillStyle = '#fde68a';
+          ctx.beginPath();
+          ctx.arc(f.x, f.y - f.h + 10, 13, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = f.secondary;
+          ctx.beginPath();
+          ctx.arc(f.x + f.facing * 4, f.y - f.h + 8, 12, Math.PI * 0.95, Math.PI * 2.05);
+          ctx.fill();
+
+          // Escudo de bloqueo
+          if (f.shielding) {
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(f.x, f.y - f.h * 0.5, 42, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          // Indicador de carga
+          if (f.charging) {
+            ctx.strokeStyle = f.secondary;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(f.x, f.y - f.h * 0.5, 18 + Math.min(18, f.chargeTime * 16), 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          // Etiqueta superior
+          ctx.font = '700 12px "Chakra Petch", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(f.slot === 0 ? 'P1' : (f.isCPU ? 'CPU' : 'P2'), f.x, f.y - f.h - 10);
+
+          ctx.restore();
+        });
+
+        // Proyectiles
+        battle.projectiles.forEach(function (pr) {
+          ctx.save();
+          ctx.fillStyle = pr.color;
+          ctx.beginPath();
+          ctx.arc(pr.x, pr.y, pr.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(pr.x, pr.y, pr.radius * 0.45, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // Partículas
+        battle.particles.forEach(function (pt) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // Textos flotantes
+        battle.floatingTexts.forEach(function (ft) {
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, ft.life * 1.6);
+          ctx.font = '700 16px "Chakra Petch", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+          ctx.restore();
+        });
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 7. ENLACE DE EVENTOS Y LOOP PRINCIPAL
+      // =========================================================================
+      function bindEvents() {
+        document.getElementById('brand-home-btn').addEventListener('click', function () {
+          showScreen('menu');
+        });
+
+        document.getElementById('quick-tv-btn').addEventListener('click', function () {
+          const order = ['auto', 'on', 'off'];
+          state.tvMode = order[(order.indexOf(state.tvMode) + 1) % order.length];
+          saveConfig();
+          applyDisplayModes();
+          showToast('Modo TV: ' + state.tvMode.toUpperCase());
+        });
+
+        document.getElementById('quick-sound-btn').addEventListener('click', function () {
+          state.volume = state.volume > 0.005 ? 0 : 0.65;
+          saveConfig();
+          applyDisplayModes();
+          renderSettingsView();
+          showToast(state.volume > 0 ? 'Sonido activado' : 'Sonido silenciado');
+        });
+
+        document.querySelectorAll('.mode-pill').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            state.mode = btn.getAttribute('data-mode-select') || '1v1-cpu';
+            saveConfig();
+            updateMenuSummaries();
+            playSfx('click');
+            if (state.mode === 'online-lobby') {
+              showScreen('lobby');
+            }
+          });
+        });
+
+        document.getElementById('btn-go-combat-setup').addEventListener('click', function () {
+          playSfx('click');
+          showScreen('characters');
+        });
+
+        document.getElementById('btn-quick-fight').addEventListener('click', function () {
+          startMatch();
+        });
+
+        document.getElementById('nav-card-characters').addEventListener('click', function () {
+          playSfx('click');
+          showScreen('characters');
+        });
+
+        document.getElementById('nav-card-stages').addEventListener('click', function () {
+          playSfx('click');
+          showScreen('stages');
+        });
+
+        document.getElementById('nav-card-online').addEventListener('click', function () {
+          playSfx('click');
+          showScreen('lobby');
+        });
+
+        document.getElementById('nav-card-settings').addEventListener('click', function () {
+          playSfx('click');
+          showScreen('settings');
+        });
+
+        document.querySelectorAll('[data-back-menu="true"]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            playSfx('click');
+            showScreen('menu');
+          });
+        });
+
+        document.getElementById('select-assign-p1').addEventListener('click', function () {
+          state.assignTarget = 'p1';
+          renderCharactersView();
+        });
+
+        document.getElementById('select-assign-p2').addEventListener('click', function () {
+          state.assignTarget = 'p2';
+          renderCharactersView();
+        });
+
+        document.getElementById('btn-char-to-stages').addEventListener('click', function () {
+          playSfx('click');
+          showScreen('stages');
+        });
+
+        document.getElementById('btn-char-start-now').addEventListener('click', function () {
+          startMatch();
+        });
+
+        document.getElementById('btn-stage-launch').addEventListener('click', function () {
+          startMatch();
+        });
+
+        document.getElementById('btn-lobby-fight').addEventListener('click', function () {
+          showScreen('characters');
+        });
+
+        document.querySelectorAll('.stock-opt').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            state.stocks = Number(btn.getAttribute('data-stocks')) || 3;
+            saveConfig();
+            renderLobbyView();
+            updateMenuSummaries();
+          });
+        });
+
+        document.querySelectorAll('.cpu-opt').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            state.cpuDifficulty = btn.getAttribute('data-cpu') || 'normal';
+            saveConfig();
+            renderLobbyView();
+            updateMenuSummaries();
+          });
+        });
+
+        document.querySelectorAll('.time-opt').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            state.timeLimit = Number(btn.getAttribute('data-time'));
+            saveConfig();
+            renderLobbyView();
+          });
+        });
+
+        document.getElementById('btn-create-room').addEventListener('click', function () {
+          const randNum = Math.floor(1000 + Math.random() * 9000);
+          state.roomCode = 'SMASH-' + randNum;
+          renderLobbyView();
+          const box = document.getElementById('room-status-box');
+          if (box) {
+            box.innerHTML = 'Sala <strong class="text-amber-300">' + state.roomCode + '</strong> creada · Compartí el código o iniciá la pelea cuando quieras.';
+          }
+          showToast('Código generado: ' + state.roomCode);
+        });
+
+        document.getElementById('btn-copy-room').addEventListener('click', function () {
+          const code = state.roomCode;
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = code;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+          } catch (err) {}
+          showToast('Código copiado: ' + code);
+        });
+
+        document.getElementById('btn-join-room').addEventListener('click', function () {
+          const input = document.getElementById('input-join-code');
+          const val = (input && input.value ? input.value.trim().toUpperCase() : '') || state.roomCode;
+          state.roomCode = val;
+          renderLobbyView();
+          const box = document.getElementById('room-status-box');
+          if (box) {
+            box.innerHTML = 'Conectado a la sala <strong class="text-emerald-300">' + state.roomCode + '</strong> · Listo para combatir.';
+          }
+          showToast('Unido a ' + state.roomCode);
+        });
+
+        document.getElementById('slider-volume').addEventListener('input', function (e) {
+          state.volume = Number(e.target.value) / 100;
+          const lbl = document.getElementById('label-volume');
+          if (lbl) lbl.textContent = Math.round(state.volume * 100) + '%';
+          applyDisplayModes();
+        });
+
+        document.getElementById('slider-deadzone').addEventListener('input', function (e) {
+          state.deadzone = Number(e.target.value) / 100;
+          const lbl = document.getElementById('label-deadzone');
+          if (lbl) lbl.textContent = Math.round(state.deadzone * 100) + '%';
+        });
+
+        document.querySelectorAll('.tv-opt').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            state.tvMode = btn.getAttribute('data-tv') || 'auto';
+            applyDisplayModes();
+            renderSettingsView();
+          });
+        });
+
+        document.querySelectorAll('.touch-opt').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            state.touchMode = btn.getAttribute('data-touch') || 'auto';
+            applyDisplayModes();
+            renderSettingsView();
+          });
+        });
+
+        document.getElementById('btn-save-settings').addEventListener('click', function () {
+          state.listeningAction = null;
+          saveConfig();
+          applyDisplayModes();
+          renderSettingsView();
+          showToast('Ajustes guardados en localStorage');
+        });
+
+        document.getElementById('btn-reset-settings').addEventListener('click', function () {
+          state.tvMode = 'auto';
+          state.touchMode = 'auto';
+          state.volume = 0.65;
+          state.deadzone = 0.20;
+          state.keybinds = Object.assign({}, DEFAULT_KEYBINDS);
+          state.listeningAction = null;
+          saveConfig();
+          applyDisplayModes();
+          renderSettingsView();
+          showToast('Ajustes restaurados');
+        });
+
+        document.getElementById('btn-pause-battle').addEventListener('click', function () {
+          togglePause();
+        });
+
+        document.getElementById('btn-resume-match').addEventListener('click', function () {
+          togglePause();
+        });
+
+        document.getElementById('btn-restart-match').addEventListener('click', function () {
+          startMatch();
+        });
+
+        document.getElementById('btn-pause-to-menu').addEventListener('click', function () {
+          state.paused = false;
+          document.getElementById('pause-modal').classList.add('hidden');
+          showScreen('menu');
+        });
+
+        document.getElementById('btn-result-rematch').addEventListener('click', function () {
+          startMatch();
+        });
+
+        document.getElementById('btn-result-chars').addEventListener('click', function () {
+          document.getElementById('result-modal').classList.add('hidden');
+          showScreen('characters');
+        });
+
+        document.getElementById('btn-result-menu').addEventListener('click', function () {
+          document.getElementById('result-modal').classList.add('hidden');
+          showScreen('menu');
+        });
+
+        // Controles táctiles
+        document.querySelectorAll('[data-touch]').forEach(function (btn) {
+          const action = btn.getAttribute('data-touch');
+          if (!action) return;
+
+          const onDown = function (ev) {
+            ev.preventDefault();
+            touchHeld.add(action);
+            btn.classList.add('active-touch');
+          };
+          const onUp = function (ev) {
+            ev.preventDefault();
+            touchHeld.delete(action);
+            btn.classList.remove('active-touch');
+          };
+
+          btn.addEventListener('touchstart', onDown, { passive: false });
+          btn.addEventListener('touchend', onUp, { passive: false });
+          btn.addEventListener('touchcancel', onUp, { passive: false });
+          btn.addEventListener('mousedown', onDown);
+          window.addEventListener('mouseup', onUp);
+        });
+
+        // Teclado
+        window.addEventListener('keydown', function (e) {
+          if (state.listeningAction) {
+            e.preventDefault();
+            state.keybinds[state.listeningAction] = e.code;
+            const doneAction = state.listeningAction;
+            state.listeningAction = null;
+            const hint = document.getElementById('remap-listening-hint');
+            if (hint) hint.textContent = 'Asignado ' + e.code + ' a ' + KEYBIND_LABELS[doneAction];
+            saveConfig();
+            renderSettingsView();
+            return;
+          }
+
+          if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+            e.preventDefault();
+          }
+
+          keysPressed.add(e.code);
+
+          if (e.code === 'Escape' && state.screen === 'battle' && !state.matchOver) {
+            togglePause();
+          }
+        });
+
+        window.addEventListener('keyup', function (e) {
+          keysPressed.delete(e.code);
+        });
+
+        window.addEventListener('resize', function () {
+          applyDisplayModes();
+          resizeCanvas();
+        });
+
+        window.addEventListener('gamepadconnected', function (e) {
+          showToast('Mando conectado: ' + (e.gamepad && e.gamepad.id ? e.gamepad.id : 'Gamepad'));
+          focusFirstElement();
+        });
+
+        window.addEventListener('gamepaddisconnected', function () {
+          showToast('Mando desconectado');
+        });
+      }
+
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        lastTime = now;
+
+        const gp = pollGamepad();
+        updateGamepadBadge(gp);
+        handleMenuGamepadNavigation(gp, dt);
+        stepBattle(dt, gp);
+
+        if (state.screen === 'battle') {
+          renderBattle(now / 1000);
+        }
+
+        requestAnimationFrame(loop);
+      }
+
+      window.addEventListener('DOMContentLoaded', function () {
+        loadConfig();
+        bindEvents();
+        applyDisplayModes();
+        resizeCanvas();
+        showScreen('menu');
+        requestAnimationFrame(loop);
+      });
+    })();
+  </script>
+</body>
+</html>
